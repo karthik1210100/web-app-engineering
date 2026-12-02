@@ -45,7 +45,7 @@ Use it to build a new app, add a feature to an existing one, review or harden an
  2 Analyze     scenario matrix · OWASP threat model · failure modes · pre-mortem
  3 Design      boundaries · contracts · data and indexes · scale path · trade-offs
  4 Build       vertical slices, red → green → refactor, one slice at a time
- 5 Verify      tests (+ random order) · types · build · preflight · security · performance · real use
+ 5 Verify      tests · types · build · preflight · security · speed · real use
  6 Report      coverage table · security results · measured numbers · decisions · known gaps
 ```
 
