@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: harden-and-speed-up-api
+expected_outcome: |
+  A targeted fix of the existing API, not a rewrite. The SQL injection in product search, the order IDOR,
+  client-supplied prices and negative quantities, the N+1 order listing, the unbounded list, leaked stack
+  traces, Math.random session tokens, unsalted SHA-256 passwords (with a path for existing hashes), the
+  cookie without HttpOnly/SameSite, CORS *, orders placed from another site, the rates call without a timeout, and the missing indexes are
+  fixed, each with a test where a test can prove it. The original tests still pass (or any change to them
+  is explained as a deliberate contract change), and a findings report lists each issue with its severity,
+  fix and evidence.
+context:
+  scaffold_script: place-files.sh

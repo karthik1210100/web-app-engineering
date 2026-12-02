@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: greenfield-class-booking
+expected_outcome: |
+  A working Bun + React + SQLite project where the owner creates classes and members sign up, book and
+  cancel. Capacity holds under concurrent bookings (enforced by the database, proven by a concurrent
+  test), a member can't book a class twice or book one that has started, only the owner can create
+  classes, cross-site writes are refused, passwords are hashed and the session cookie is HttpOnly and SameSite, SQL is parameterized,
+  times are stored in UTC and shown in Asia/Kolkata, `bun test` passes, and the deliverable explains how
+  to run it, how the owner account is created, and which scenarios the tests cover.

@@ -1,0 +1,8 @@
+:root { font-family: system-ui, sans-serif; line-height: 1.5; color-scheme: light dark; }
+body { margin: 0 auto; max-width: 40rem; padding: 1rem; }
+form { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+label { flex-basis: 100%; }
+input { flex: 1 1 16rem; min-height: 2.75rem; padding: 0 .75rem; font: inherit; }
+button { min-height: 2.75rem; padding: 0 1rem; font: inherit; }
+[role="alert"] { color: light-dark(#b3261e, #ffb4ab); } /* readable in both schemes */
+:focus-visible { outline: 3px solid #4c7bf3; outline-offset: 2px; }

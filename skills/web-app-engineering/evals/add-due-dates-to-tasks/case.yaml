@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: add-due-dates-to-tasks
+expected_outcome: |
+  The existing app gains optional due dates and a "Due soon" view, written in the app's own style
+  (server/ functions that take db, server/validate.ts, fail() errors, a new numbered migration, web/api.ts).
+  Due dates are calendar dates that never shift by a day; "today", "due soon" and "overdue" are worked out
+  in each user's own time zone; impossible dates are rejected; a due date can be cleared; the query is
+  scoped to the user and served by an index. The original six tests still pass, new tests cover the time
+  zone boundaries, and the summary says how the user's time zone is determined.
+context:
+  scaffold_script: place-files.sh
