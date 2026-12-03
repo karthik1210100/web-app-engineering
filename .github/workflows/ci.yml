@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"   # weekly: new advisories for the starter's dependencies show up without a push
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BUN_VERSION: "1.4.5"   # the version every example in the skill was checked against
+
+jobs:
+  skill:
+    name: Skill structure and scanner tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: SKILL.md metadata, referenced files, eval case format, preflight regressions
+        run: bun test tests/
+
+  starter:
+    name: Starter app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: skills/web-app-engineering/assets/starter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Install from the lockfile
+        run: bun install --frozen-lockfile
+      - name: Typecheck, tests in random order, production build
+        run: bun run check
+      - name: Dependency advisories (high and critical)
+        run: bun audit --audit-level=high
+
+  eval-apps:
+    name: Eval app (${{ matrix.case }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [add-due-dates-to-tasks, harden-and-speed-up-api]
+    defaults:
+      run:
+        working-directory: skills/web-app-engineering/evals/${{ matrix.case }}/files
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Install from the lockfile
+        run: bun install --frozen-lockfile
+      - name: The app's own tests (the starting point each eval run gets)
+        run: bun test
+      - name: Typecheck
+        run: bun run typecheck

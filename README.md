@@ -5,6 +5,8 @@
 <p align="center">
   <a href="https://github.com/karthik1210100/web-app-engineering/stargazers"><img src="https://img.shields.io/github/stars/karthik1210100/web-app-engineering?style=for-the-badge&logo=github&label=%E2%AD%90%20Star%20this%20repo&color=yellow" alt="Star this repo" /></a>
   &nbsp;
+  <a href="https://github.com/karthik1210100/web-app-engineering/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/karthik1210100/web-app-engineering/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI status" /></a>
+  &nbsp;
   <img src="https://img.shields.io/badge/format-SKILL.md-4f46e5?style=for-the-badge" alt="SKILL.md format" />
   &nbsp;
   <img src="https://img.shields.io/badge/stack-Bun%20%2B%20React-f472b6?style=for-the-badge" alt="Bun + React" />
@@ -69,7 +71,8 @@ skills/web-app-engineering/
 │   ├── preflight.ts            grep-based risk scan: injection, leaked errors, weak tokens, CORS *, N+1 loops …
 │   └── loadcheck.ts            latency check: p50/p95/p99, RPS, error rate, exits 1 over budget
 └── evals/                      three test cases, runnable with `claude plugin eval`
-tests/                          the scanner's own tests: planted flaws it must catch, safe code it must not flag
+tests/                          scanner tests (planted flaws it must catch, safe code it must not flag) and skill structure tests
+.github/workflows/ci.yml        runs on every push and weekly: the tests above, the starter's full check, the eval apps
 ```
 
 **The starter** is the skill's patterns as running code, not a sketch: argon2id passwords, hashed session tokens, an HttpOnly SameSite cookie, a login rate limit per IP and per account, a CSRF check, ownership in every query, keyset pagination, a CSP on the page, a generic 500 with a reference id, a query-plan test and an N+1 guard. `bun run check` runs the typecheck, the tests in random order and the production build.
@@ -131,6 +134,11 @@ The runs without the skill missed three checks:
 - **The bundled scanner was too noisy.** It raised 12 false "high" alarms on the runs without the skill and made the runs with it mark 7 safe lines as ignored. It now raises none on all six results and still flags every planted flaw. [`tests/preflight.test.ts`](tests/preflight.test.ts) keeps it that way: `bun test tests/`.
 - **Race tests now run across processes.** An in-process race test still passed with the capacity guard removed, because `bun:sqlite` calls are synchronous. The skill now races separate processes and breaks the guard on purpose to show the test fails.
 - **Reports and tests are held to stricter rules.** Reports must word every claim exactly as it was measured, and plain `bun test` must pass after a fresh install.
+
+**Continuous checks.** [CI](.github/workflows/ci.yml) runs on every push and once a week:
+- `bun test tests/`: the scanner's regression tests, and checks that SKILL.md's metadata, every file it points to and every eval case are well formed
+- the starter's `bun run check`: typecheck, tests in random order, production build, plus `bun audit`
+- each eval app's own tests and typecheck, so the starting point every eval run gets keeps working
 
 The test cases live in [`skills/web-app-engineering/evals/`](skills/web-app-engineering/evals). To run them yourself with Claude Code: `claude plugin eval skills/web-app-engineering --allow-tools Write,Edit,Bash --scaffold`.
 
