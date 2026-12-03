@@ -34,6 +34,7 @@ const RULES: Rule[] = [
   { id: "eval", severity: "high", pattern: /\beval\(|new Function\(/, message: "eval / new Function on a string" },
   { id: "inner-html", severity: "high", pattern: /dangerouslySetInnerHTML|\.innerHTML\s*=/, message: "raw HTML: sanitize with DOMPurify, or render text" },
   { id: "weak-random", severity: "high", pattern: /Math\.random\(/, skipTests: true,
+    unless: /sleep|setTimeout|jitter|backoff|delay|retry/i, // timing randomness: nothing relies on it being unpredictable
     message: "Math.random() is predictable: use crypto.getRandomValues / crypto.randomUUID for ids, codes and tokens" },
   { id: "weak-hash", severity: "high", pattern: /(createHash|CryptoHasher)\(\s*["'](md5|sha1)["']/i,
     message: "MD5/SHA-1: use Bun.password (argon2id) for passwords, SHA-256 or better elsewhere" },

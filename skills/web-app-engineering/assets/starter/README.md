@@ -8,7 +8,7 @@ your first real slice; keep the rest.
 ```bash
 bun install
 bun run dev          # http://localhost:3000, hot reload
-bun test             # 22 tests: HTTP, use case, React, a cross-process race
+bun test             # 25 tests: HTTP, use case, React, two cross-process races
 bun run check        # typecheck + tests in random order + production build
 ```
 

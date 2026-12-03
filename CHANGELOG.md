@@ -2,7 +2,7 @@
 
 ## 1.1.0 — 2026-12-03
 
-Cheaper to run, sharper on reviews, and more of Phase 5 done by scripts instead of by hand.
+Sharper on reviews, more of Phase 5 done by scripts instead of by hand, and a starter that survives several copies starting at once.
 
 ### Added
 - **`scripts/httpcheck.ts`**: one command checks what a browser and an attacker see:
@@ -31,11 +31,19 @@ Cheaper to run, sharper on reviews, and more of Phase 5 done by scripts instead 
 - **Plugin manifests** (`.claude-plugin/plugin.json`, `marketplace.json`), so it installs with `/plugin install`.
 
 ### Changed
-- **The reading list per task size.** SKILL.md's depth table now says which reference sections each task needs, so a medium task no longer loads all five references (about 16k tokens in v1.0's benchmark).
+- **The reading list per task size.** SKILL.md's depth table says which reference sections each task needs, and Phases 2 and 3 point to it, so a medium task need not load all five references (about 16k tokens). In the v1.1 benchmark the runs still read every file in full, because those phases said "Read `references/…`" without a qualifier; that wording is fixed, but no run has measured the fix yet.
 - **A proportional performance gate.** A load test runs when speed is the request or a hot path is new or changed, seeded at the budgeted volume rather than ten times it.
-- **Starter**: 22 tests (was 20), and `MAX_LINKS_PER_USER` in config.
+- **Starter**: 25 tests (was 20), and `MAX_LINKS_PER_USER` in config.
 
 ### Fixed
+- **The starter failed when several copies started at once** on one new database file: in a test of 16 processes, 14 failed with "database is locked" or "table already exists". Three changes in `db.ts`, each found by a benchmark run and proven by `test/startup.race.test.ts`:
+  - `busy_timeout` is now set before `journal_mode`;
+  - the switch to WAL is retried on `SQLITE_BUSY`, which SQLite returns at once rather than wait;
+  - all pending migrations run in one `IMMEDIATE` transaction, which reads what has been applied after taking the write lock.
+
+  `references/architecture.md` §§ 4 and 7 teach the same.
+- **The React test helper gave a DOM only to the first component test file.** `bun test` evaluates a module once per process, so the next file failed with `document is not defined`. The starter had only one component test, so nothing caught it. `web/test-dom.ts` now exports `withDom()`, which each file calls, and `setupUser()`, because user-event's direct calls kept the previous file's closed document. New `AuthForm` tests cover the second file. `references/testing.md` § 5 is updated.
+- `preflight.ts` no longer flags `Math.random()` used for retry jitter or delays as a weak secret.
 - `preflight.ts` false alarms found in the new cases:
   - the closing line of a multi-line query was read as opening a new template;
   - a `fetch` whose `signal` sits on a later line of the options object;

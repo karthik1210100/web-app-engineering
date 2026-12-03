@@ -66,7 +66,7 @@ skills/web-app-engineering/
 │   └── testing.md              bun test layers, HTTP tests, fakes, React tests, concurrency, time zones
 ├── assets/
 │   ├── design-note.md          the template for phases 1–3
-│   └── starter/                a working Bun + React app to copy (accounts, one example feature, 22 tests incl. a cross-process race)
+│   └── starter/                a working Bun + React app to copy (accounts, one example feature, 25 tests incl. two cross-process races)
 ├── scripts/
 │   ├── preflight.ts            grep-based risk scan: injection, mass assignment, open redirects, leaked errors, weak tokens, CORS *, N+1 loops …
 │   ├── httpcheck.ts            what a browser and an attacker see: headers, cookie flags, cross-site writes, CORS, error bodies, body limit

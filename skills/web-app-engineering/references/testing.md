@@ -74,26 +74,28 @@ test("retries with a new code when the first one is taken (S-04)", async () => {
 
 ## 5. React tests
 
-Three pitfalls, each found while building the starter:
+Four pitfalls, each found while building the starter or in a benchmark run:
 
-1. **Don't preload happy-dom for the whole suite.** `GlobalRegistrator.register()` replaces Bun's `fetch`, `Request` and `Response` with happy-dom's, and every HTTP test in the same process then fails with "Cross-Origin Request Blocked". Instead, import `web/test-dom.ts` **first** in each React test file. It registers happy-dom on import and unregisters it after the file.
-2. **Use the queries `render()` returns, not `screen`.** `screen` binds to `document` when Testing Library is imported, which can be before happy-dom is registered.
-3. **Wrap a click whose handler awaits in `act()`**: `await act(() => userEvent.click(button))`. It also flushes the state update that follows the awaited promise, so React doesn't print "not wrapped in act(...)".
+1. **Don't preload happy-dom for the whole suite.** `GlobalRegistrator.register()` replaces Bun's `fetch`, `Request` and `Response` with happy-dom's, and every HTTP test in the same process then fails with "Cross-Origin Request Blocked". Instead, import `web/test-dom.ts` **first** in each React test file and call `withDom()` at the top of the file.
+2. **An import alone is not enough.** `bun test` runs every file in one process and evaluates a module once, so a helper that registers happy-dom on import and unregisters it after the file gives a DOM to the first React test file and `document is not defined` to the next. `withDom()` registers it again before each file and unregisters it after. A suite with one component test can't show this; the second one does.
+3. **Set up user-event in each test**: `const user = setupUser()` (from `test-dom.ts`), then `user.type(...)`, `user.click(...)`. The direct calls (`userEvent.click`) can keep the document of an earlier file, which happy-dom has closed since, and fail with "Could not determine window of node". Likewise, use the queries `render()` returns, not `screen`, which binds to `document` when Testing Library is imported.
+4. **Wrap a click whose handler awaits in `act()`**: `await act(() => user.click(button))`. It also flushes the state update that follows the awaited promise, so React doesn't print "not wrapped in act(...)".
 
 ```tsx
 /// <reference lib="dom" />
-import "../test-dom";
+import { setupUser, withDom } from "../test-dom";
 import { afterEach, expect, mock, test } from "bun:test";
 import { act, cleanup, render } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 
+withDom();
 afterEach(cleanup);
 
 test("shows the server's field error and keeps the input (S-02)", async () => {
+  const user = setupUser();
   const onCreate = mock(async () => { throw new ApiError(422, [{ field: "url", detail: "Enter a full http:// or https:// address" }]); });
   const { getByLabelText, getByRole, findByRole } = render(<NewLinkForm onCreate={onCreate} />);
-  await userEvent.type(getByLabelText("Long URL"), "javascript:alert(1)");
-  await act(() => userEvent.click(getByRole("button", { name: "Shorten" })));
+  await user.type(getByLabelText("Long URL"), "javascript:alert(1)");
+  await act(() => user.click(getByRole("button", { name: "Shorten" })));
   expect((await findByRole("alert")).textContent).toBe("Enter a full http:// or https:// address");
   expect(getByLabelText("Long URL").getAttribute("aria-invalid")).toBe("true");
 });

@@ -65,3 +65,15 @@ export const describeFields = (input: { name: string; email: string }) => Object
 export function errorResponse(err: HttpError): Response {
   return Response.json({ errors: [{ detail: err.message }] }, { status: err.status });
 }
+
+// Math.random() for retry jitter is not a secret: nothing depends on it being unpredictable.
+export async function retryWithJitter<T>(work: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try { return await work(); } catch (err) {
+      if (attempt === attempts) throw err;
+      await Bun.sleep(100 * 2 ** attempt + Math.random() * 100); // backoff with jitter
+      const delayMs = 50 + Math.random() * 50;
+      await Bun.sleep(delayMs);
+    }
+  }
+}

@@ -18,7 +18,7 @@ An app that survives real users is the product of decisions made **before** the 
 | Large | a new app or subsystem, going multi-process | the full design note, plus a decision record for each hard-to-reverse choice | each reference as its phase comes |
 | Review | "is it production-ready?", "review this" | nothing: the review report is the output | `analysis.md`, `security.md`, then the sections of the others the code needs |
 
-Every reference starts with a contents line, so read the sections you need rather than every file: context spent on guidance that doesn't apply is context the task doesn't get. Every size still runs Phase 5 (a review runs the checks that need no code change). The depth changes the paperwork, never the proof.
+Read the sections you need rather than every file: context spent on guidance that doesn't apply is context the task doesn't get. `grep -n '^## ' <skill>/references/*.md` lists every section with its line number, so you can read just that range. Every size still runs Phase 5 (a review runs the checks that need no code change). The depth changes the paperwork, never the proof.
 
 ## Phase 0: Read before you write
 
@@ -33,7 +33,7 @@ bun test 2>&1 | tail -5                                          # the baseline
 
 Write the baseline down: "no regressions" means the same tests still pass afterwards.
 
-**For a new app**, start from the starter rather than a blank folder: `cp -r <skill>/assets/starter <app> && cd <app> && bun install && bun run check`. It is a working Bun + React app (accounts, one example feature, 22 tests including a cross-process race test, CSP, CSRF check, rate limit) whose patterns `references/` explains. Keep its foundations and replace the example `links` feature with your first slice; its README lists the steps. `<skill>` is this skill's folder.
+**For a new app**, start from the starter rather than a blank folder: `cp -r <skill>/assets/starter <app> && cd <app> && bun install && bun run check`. It is a working Bun + React app (accounts, one example feature, 25 tests including two cross-process race tests, CSP, CSRF check, rate limit) whose patterns `references/` explains. Keep its foundations and replace the example `links` feature with your first slice; its README lists the steps. `<skill>` is this skill's folder.
 
 **Done when:** you can name the composition root, the data layer, the test command and the baseline result.
 
@@ -53,7 +53,7 @@ Write the baseline down: "no regressions" means the same tests still pass afterw
 
 ## Phase 2: Analyze scenarios, threats and failure modes
 
-Finding a bug in a table costs minutes; finding it in production costs users. Read `references/analysis.md`, then:
+Finding a bug in a table costs minutes; finding it in production costs users. Read the parts of `references/analysis.md` your task size calls for (the table above), then:
 
 1. **Scenario matrix.** Walk every category in the catalogue for each entry point (route, form, job, callback). One row per scenario: the expected behaviour, where it is enforced, and the test that proves it.
 2. **Threat model.** Run each entry point through the OWASP Top 10:2025 lenses in `references/security.md`. Every risk that applies gets a control and a test.
@@ -64,7 +64,7 @@ Finding a bug in a table costs minutes; finding it in production costs users. Re
 
 ## Phase 3: Design
 
-Read `references/architecture.md`, then decide and write down:
+Read the sections of `references/architecture.md` your design touches (the table at the end), then decide and write down:
 
 - **Boundaries.** `domain ← application (use cases + ports) ← infrastructure / http ← server.ts`; in the browser, `api client → hooks → components`.
 - **Contracts.** Zod schemas in `src/shared/contracts.ts`, used by server validation and the client alike. One error shape, `{ errors: [{ field?, detail }] }`, with the right status code. In an existing app, extend the validation and error helpers it already has; a second validation style beside the first costs more than either one alone.
@@ -102,7 +102,7 @@ Run every gate and keep the evidence (the command and its result) for the report
 
 | Gate | How |
 |---|---|
-| Tests | Plain `bun test` after a fresh `bun install`: all green, including the Phase 0 baseline. If some tests need a DOM or a preload, wire it in so the plain command works (`bunfig.toml` `[test] preload`, or an import at the top of those test files), because that is the command people and CI run. Then `bun test --randomize` once, to catch tests that pass only in file order. For each guard whose test passed on its first run, break the guard on purpose and confirm the test fails |
+| Tests | Plain `bun test` after a fresh `bun install`: all green, including the Phase 0 baseline. If some tests need a DOM or a preload, wire it in so the plain command works (`bunfig.toml` `[test] preload`, or an import at the top of those test files), because that is the command people and CI run. Then `bun test --randomize` once, to catch tests that pass only in file order. For each guard whose test passed on its first run, break the guard on purpose and confirm the test fails; a test you watched fail for the right reason has already proved itself |
 | Types | `bunx tsc --noEmit`, or the project's typecheck script |
 | Build | `bun build ./web/index.html --production --public-path=/ --outdir=dist/public` succeeds (`--public-path=/` keeps deep links working); first-route JS within budget |
 | Preflight | `bun <skill>/scripts/preflight.ts src web`: fix every hit, or say why it is safe |
