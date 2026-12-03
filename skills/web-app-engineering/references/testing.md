@@ -115,7 +115,7 @@ Query by role and label, the way a user and a screen reader find things. If `get
 **Concurrency.** Assert on the invariant (exactly K of N succeed, and the stored count is K), never on which request won. Two kinds of race test, and they prove different things:
 
 - **In one process** (`Promise.all` over HTTP): checks status codes and messages under load. It can't catch a read-check-write bug, because `bun:sqlite` calls are synchronous: a handler with no `await` between its read and its write runs to completion before the next one starts.
-- **Across processes**: this is what proves the database guard. Each worker is a separate `bun` process that opens the same file and starts at the same moment:
+- **Across processes**: this is what proves the database guard. Each worker is a separate `bun` process that opens the same file and starts at the same moment (the starter's `test/links.race.test.ts` and `test/support/add-link-worker.ts` are a complete, runnable example):
 
 ```ts
 // test/race.process.test.ts

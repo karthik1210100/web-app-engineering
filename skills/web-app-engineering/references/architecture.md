@@ -2,7 +2,7 @@
 
 Phase 3 of `web-app-engineering`, and Phase 0 for a new app. Every pattern here runs in `assets/starter/`, a working app (auth, one example feature, 19 tests). Copy it rather than retyping these snippets.
 
-Contents: 1. Layout · 2. The dependency rule · 3. Contracts and errors · 4. Data · 5. HTTP · 6. Frontend · 7. Scaling path · 8. Decision records
+Contents: 1. Layout · 2. The dependency rule · 3. Contracts and errors · 4. Data · 5. HTTP · 6. Frontend · 7. Scaling path (and what to move before a second process) · 8. Decision records
 
 ## 1. Layout
 
@@ -182,6 +182,20 @@ Scale comes from removing bottlenecks you have measured, in this order:
 | CPU is saturated on one core | `Bun.serve({ reusePort: true })` across processes (Linux), or several instances behind a load balancer |
 | Several instances | move sessions and rate-limit counters out of process memory (sessions are already in the database; counters go to Redis with `INCR` + `EXPIRE`), and SQLite to Postgres |
 | Hot reads that change rarely | cache with a short TTL and an explicit invalidation on write; measure the hit rate |
+
+**Before a second process.** `reusePort`, a cluster or a load balancer turns every piece of process memory into a bug. Find each one and move it:
+
+| In memory today | Breaks as | Move it to |
+|---|---|---|
+| sessions | users signed out when a request lands on another process | the database (the starter already does this) |
+| rate-limit counters | the limit multiplied by the process count | a table with an atomic upsert, or Redis `INCR` + `EXPIRE` |
+| counters and sequence numbers | duplicate order or invoice numbers | the database: `AUTOINCREMENT` or a sequence, with a `UNIQUE` constraint |
+| timers and scheduled jobs | every process runs the job: emails sent N times | one runner: a lease row (`UPDATE jobs SET owner = $me, until = $t WHERE name = $n AND until < $now`), or a separate worker process |
+| caches of data that can change | stale settings or prices in the other processes | read through to the database, or a short TTL or version check |
+| WebSocket or SSE fan-out, in-process queues | messages reach only the clients of one process | a broker (Redis pub/sub) or a job table |
+| files on local disk | missing on the other machines | object storage (S3-compatible) or a shared volume |
+
+SQLite with several writer processes needs `PRAGMA journal_mode = WAL` and `PRAGMA busy_timeout = 5000`, or concurrent writes fail with `SQLITE_BUSY`. Prove the move with a test that starts two or more real processes against one database file (`references/testing.md` § 7).
 
 The seams that make each step cheap are already in the layout: ports for storage, a `RateLimiter` interface, config in one file, a stateless HTTP layer. Build those now; build the bigger implementations when a budget says so.
 

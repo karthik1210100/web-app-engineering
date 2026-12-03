@@ -1,0 +1,15 @@
+{
+  "name": "web-app-engineering",
+  "description": "A Claude Code skill for engineering Bun + React web apps: analysis, architecture, security, performance and tests, with a starter app and checking scripts.",
+  "owner": {
+    "name": "Karthikeyan",
+    "url": "https://github.com/karthik1210100"
+  },
+  "plugins": [
+    {
+      "name": "web-app-engineering",
+      "source": "./",
+      "description": "Plan, build, extend, review or harden a Bun + React web app like a senior engineer."
+    }
+  ]
+}

@@ -52,14 +52,18 @@ export class SqliteSessionRepository implements SessionRepository {
 export class SqliteLinkRepository implements LinkRepository {
   constructor(private readonly db: Database) {}
 
-  async insert(ownerId: string, link: Link): Promise<boolean> {
+  async insert(ownerId: string, link: Link, maxLinks: number): Promise<"created" | "code_taken" | "limit_reached"> {
     try {
-      this.db.query(`INSERT INTO links (id, owner_id, code, url, clicks, created_at)
-                     VALUES ($id, $owner, $code, $url, 0, $at)`)
-        .run({ id: link.id, owner: ownerId, code: link.code, url: link.url, at: link.createdAt });
-      return true;
+      // The count check and the insert are one statement, in a transaction that takes the write lock first
+      // (IMMEDIATE): two processes adding the owner's last allowed link at once can't both pass the check.
+      const { changes } = this.db.transaction(() =>
+        this.db.query(`INSERT INTO links (id, owner_id, code, url, clicks, created_at)
+                       SELECT $id, $owner, $code, $url, 0, $at
+                       WHERE (SELECT COUNT(*) FROM links WHERE owner_id = $owner) < $max`)
+          .run({ id: link.id, owner: ownerId, code: link.code, url: link.url, at: link.createdAt, max: maxLinks })).immediate();
+      return changes === 1 ? "created" : "limit_reached";
     } catch (e) {
-      if (isUniqueViolation(e)) return false; // the code is taken: the use case picks another
+      if (isUniqueViolation(e)) return "code_taken"; // the use case picks another code
       throw e;
     }
   }

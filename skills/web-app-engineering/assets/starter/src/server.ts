@@ -19,7 +19,7 @@ const newId = () => Bun.randomUUIDv7();
 const api = createApi({
   auth: makeAuth({ users: new SqliteUserRepository(db), sessions: new SqliteSessionRepository(db),
     hasher: bunPasswordHasher, newId, newToken, hashToken, now }),
-  links: makeLinks({ links: new SqliteLinkRepository(db), newId, newCode: newShortCode, now }),
+  links: makeLinks({ links: new SqliteLinkRepository(db), newId, newCode: newShortCode, now, maxLinksPerUser: config.maxLinksPerUser }),
   loginLimiter: memoryRateLimiter({ limit: 10, windowMs: 15 * 60_000 }),
   publicOrigin: config.publicOrigin,
   production: config.production,

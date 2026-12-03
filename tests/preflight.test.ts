@@ -31,6 +31,9 @@ describe("preflight", () => {
     expect(found("error-message")).toEqual([17]);
     expect(found("query-in-loop")).toEqual([21]);
     expect(found("fetch-no-timeout")).toEqual([24]);
+    expect(found("open-redirect")).toEqual([28]);
+    expect(found("timing-unsafe-compare")).toEqual([30]);
+    expect(found("mass-assignment")).toEqual([32]);
   });
 
   test("stays quiet on safe code shaped like common false alarms", async () => {

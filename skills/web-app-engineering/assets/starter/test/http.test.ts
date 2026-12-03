@@ -105,6 +105,22 @@ describe("links", () => {
     expect(await cost()).toBe(small);
   });
 
+  test("a user can keep at most the link limit; deleting one frees a slot (S-09)", async () => {
+    const limited = startTestApp({ maxLinksPerUser: 2 });
+    try {
+      const call = limited.client();
+      expect((await call("/api/auth/signup", { method: "POST", json: { email: "limit@x.io", password: "correct horse battery" } })).status).toBe(201);
+      const add = () => call("/api/links", { method: "POST", json: { url: "https://example.com" } });
+      const first = await (await add()).json() as { id: string };
+      expect((await add()).status).toBe(201);
+      const third = await add();
+      expect(third.status).toBe(409);
+      expect(await third.json()).toEqual({ errors: [{ detail: "You can keep up to 2 links. Delete one to add another." }] });
+      await call(`/api/links/${first.id}`, { method: "DELETE" });
+      expect((await add()).status).toBe(201);
+    } finally { limited.stop(); }
+  });
+
   test("caps the page size at 100 (S-08)", async () => {
     const call = await signedIn("g@x.io");
     expect((await call("/api/links?limit=100000")).status).toBe(422);

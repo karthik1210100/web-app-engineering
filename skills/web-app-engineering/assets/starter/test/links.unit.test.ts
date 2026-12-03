@@ -7,10 +7,10 @@ test("retries with a new code when the first one is taken (S-04)", async () => {
   const codes = ["taken", "fresh"];
   const saved: Link[] = [];
   const repo: LinkRepository = {
-    insert: async (_owner, link) => { if (link.code === "taken") return false; saved.push(link); return true; },
+    insert: async (_owner, link) => { if (link.code === "taken") return "code_taken"; saved.push(link); return "created"; },
     listForOwner: async () => [], deleteOwned: async () => false, resolve: async () => null,
   };
-  const links = makeLinks({ links: repo, newId: () => crypto.randomUUID(), newCode: () => codes.shift()!, now: () => 0 });
+  const links = makeLinks({ links: repo, newId: () => crypto.randomUUID(), newCode: () => codes.shift()!, now: () => 0, maxLinksPerUser: 10 });
   expect((await links.create("u1", { url: "https://example.com" })).code).toBe("fresh");
   expect(saved).toHaveLength(1);
 });

@@ -4,3 +4,6 @@ data/
 *.sqlite*
 *.log
 .env
+
+# claude plugin eval output
+skills/web-app-engineering/evals/results/

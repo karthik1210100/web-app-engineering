@@ -2,14 +2,21 @@ import type { CreateLinkInput } from "../shared/contracts";
 import { AppError } from "./errors";
 import type { Cursor, Link, LinkRepository } from "./ports";
 
-export type LinkDeps = { links: LinkRepository; newId: () => string; newCode: () => string; now: () => number };
+export type LinkDeps = {
+  links: LinkRepository; newId: () => string; newCode: () => string; now: () => number;
+  /** Bounds every user's storage, so one account can't fill the database. */
+  maxLinksPerUser: number;
+};
 
 export function makeLinks(deps: LinkDeps) {
   return {
     async create(ownerId: string, input: CreateLinkInput): Promise<Link> {
       for (let attempt = 0; attempt < 3; attempt++) {
         const link: Link = { id: deps.newId(), code: deps.newCode(), url: input.url, clicks: 0, createdAt: deps.now() };
-        if (await deps.links.insert(ownerId, link)) return link;
+        const result = await deps.links.insert(ownerId, link, deps.maxLinksPerUser);
+        if (result === "created") return link;
+        if (result === "limit_reached")
+          throw new AppError("conflict", `You can keep up to ${deps.maxLinksPerUser} links. Delete one to add another.`);
       }
       throw new Error("Could not allocate a unique short code in 3 attempts");
     },

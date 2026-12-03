@@ -57,7 +57,7 @@ Depth scales with the task. A bug fix gets a five-row scenario list; a new app g
 
 ```
 skills/web-app-engineering/
-├── SKILL.md                    the workflow (~160 lines)
+├── SKILL.md                    the workflow (~180 lines), with what to read for each task size
 ├── references/
 │   ├── analysis.md             scenario catalogue, matrix format, STRIDE, failure modes, thinking tools
 │   ├── architecture.md         layout, dependency rule, contracts, data, HTTP, frontend, scaling path
@@ -66,16 +66,20 @@ skills/web-app-engineering/
 │   └── testing.md              bun test layers, HTTP tests, fakes, React tests, concurrency, time zones
 ├── assets/
 │   ├── design-note.md          the template for phases 1–3
-│   └── starter/                a working Bun + React app to copy (accounts, one example feature, 20 tests)
+│   └── starter/                a working Bun + React app to copy (accounts, one example feature, 22 tests incl. a cross-process race)
 ├── scripts/
-│   ├── preflight.ts            grep-based risk scan: injection, leaked errors, weak tokens, CORS *, N+1 loops …
-│   └── loadcheck.ts            latency check: p50/p95/p99, RPS, error rate, exits 1 over budget
-└── evals/                      three test cases, runnable with `claude plugin eval`
-tests/                          scanner tests (planted flaws it must catch, safe code it must not flag) and skill structure tests
-.github/workflows/ci.yml        runs on every push and weekly: the tests above, the starter's full check, the eval apps
+│   ├── preflight.ts            grep-based risk scan: injection, mass assignment, open redirects, leaked errors, weak tokens, CORS *, N+1 loops …
+│   ├── httpcheck.ts            what a browser and an attacker see: headers, cookie flags, cross-site writes, CORS, error bodies, body limit
+│   ├── loadcheck.ts            latency check: p50/p95/p99, RPS, error rate, exits 1 over budget; --start runs the server for you
+│   └── serve.ts                starts a server for the two checks above and always stops it
+└── evals/                      six test cases, runnable with `claude plugin eval`
+tests/                          tests for the three scripts (planted flaws they must catch, safe code they must not flag),
+                                skill structure tests, and trigger-eval.json (20 requests the skill should and shouldn't load for)
+.claude-plugin/                 plugin and marketplace manifests, so Claude Code can install it as a plugin
+.github/workflows/ci.yml        runs on every push and weekly: the tests above, the starter's full check and HTTP check, the eval apps
 ```
 
-**The starter** is the skill's patterns as running code, not a sketch: argon2id passwords, hashed session tokens, an HttpOnly SameSite cookie, a login rate limit per IP and per account, a CSRF check, ownership in every query, keyset pagination, a CSP on the page, a generic 500 with a reference id, a query-plan test and an N+1 guard. `bun run check` runs the typecheck, the tests in random order and the production build.
+**The starter** is the skill's patterns as running code, not a sketch: argon2id passwords, hashed session tokens, an HttpOnly SameSite cookie, a login rate limit per IP and per account, a CSRF check, ownership in every query, keyset pagination, a CSP on the page, a generic 500 with a reference id, a query-plan test, an N+1 guard, and a per-user limit enforced by a single conditional `INSERT` with a race test across eight processes. `bun run check` runs the typecheck, the tests in random order and the production build.
 
 Every code example in the references was run against Bun 1.4.5, React 19 and zod 4 before it was written down. Some of what that turned up:
 
@@ -86,7 +90,13 @@ Every code example in the references was run against Bun 1.4.5, React 19 and zod
 
 ## Quick start
 
-**1. Install** with the [`skills`](https://skills.sh) CLI:
+**1. Install** as a Claude Code plugin:
+
+```
+/plugin install web-app-engineering --marketplace karthik1210100/web-app-engineering
+```
+
+Or with the [`skills`](https://skills.sh) CLI, for other agents too:
 
 ```bash
 npx skills add https://github.com/karthik1210100/web-app-engineering --skill web-app-engineering
@@ -99,11 +109,14 @@ Or copy the folder yourself: `cp -r skills/web-app-engineering ~/.claude/skills/
 **3. Use the scripts on any Bun project:**
 
 ```bash
-bun skills/web-app-engineering/scripts/preflight.ts src web
-bun skills/web-app-engineering/scripts/loadcheck.ts http://localhost:3000/api/items --concurrency 20 --duration 10 --budget-p95 200
+S=skills/web-app-engineering/scripts
+bun $S/preflight.ts src web
+bun $S/httpcheck.ts http://localhost:3999 --start "PORT=3999 bun run start" --write /api/items \
+  --cookie-request "POST /api/auth/login" --cookie-body '{"email":"me@example.com","password":"…"}'
+bun $S/loadcheck.ts http://localhost:3999/api/items --start "PORT=3999 bun run start" --concurrency 20 --duration 10 --budget-p95 200
 ```
 
-`loadcheck.ts` generates load. Point it only at servers you own.
+`--start` runs the server for the check and stops it afterwards. Each script exits 1 on a failure, so it can gate CI. `loadcheck.ts` generates load and `httpcheck.ts` sends a cross-site write and an oversized body: point them only at servers you own.
 
 ## How it was tested
 

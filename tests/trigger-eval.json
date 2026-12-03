@@ -1,0 +1,22 @@
+[
+  {"query": "i want to build a small app for my yoga studio where people can book classes and i can see who's coming to each one. we use bun at work so lets do bun + react, sqlite is fine. can you set it up properly, not a toy", "should_trigger": true},
+  {"query": "Our Bun.serve API (src/server.ts, bun:sqlite) gets slow once /api/orders has ~50k rows, p95 is around 900ms. Can you figure out why and fix it without breaking the existing tests?", "should_trigger": true},
+  {"query": "add a 'share board with a teammate' feature to our kanban app. bun backend in src/, react in web/. the invited person should only see boards they were invited to, obviously", "should_trigger": true},
+  {"query": "is this production ready? it's a bun + react invoicing tool we're about to give to 40 customers next month, repo is ~/code/invoicer. don't change anything, just tell me what's wrong and what to fix first", "should_trigger": true},
+  {"query": "Can you harden our API before the pen test on Friday? CSRF, rate limiting on login, CORS, security headers, that kind of thing. No Express, it's plain Bun.serve with the routes object.", "should_trigger": true},
+  {"query": "we're going to run 3 copies of our bun server behind nginx next week. what breaks? sessions are in a Map right now and there's a setInterval in server.ts that sends the reminder emails", "should_trigger": true},
+  {"query": "make me a url shortener with accounts and click stats. bun + react please, with tests, and it should be secure. it'll run on a single small VPS", "should_trigger": true},
+  {"query": "the product page in our react frontend (web/pages/Product.tsx) feels janky on phones: images jump around while loading and typing in the search box lags. the api behind it is bun. can you speed it up?", "should_trigger": true},
+  {"query": "src/routes.ts in our Bun app is 1400 lines: validation, SQL and response formatting all mixed together in each handler. Can you split it into proper layers without changing how any endpoint behaves?", "should_trigger": true},
+  {"query": "need signup + login for my bun/react side project. passwords, sessions, logout, the works. i've never done auth properly before so please do it the right way", "should_trigger": true},
+  {"query": "Next.js 15 app router: how do I add a server action that writes a post with Prisma and then revalidates the /posts page? we deploy on vercel", "should_trigger": false},
+  {"query": "write a bun script that reads ./data/orders.csv (columns: order_id, customer, amount_inr) and prints the total per customer, sorted by total desc", "should_trigger": false},
+  {"query": "Rails 7 API: add a GET /api/v1/reports endpoint with a Pundit policy so only admins can see it. our controllers inherit from Api::BaseController", "should_trigger": false},
+  {"query": "the submit button on our login page sits about 4px lower than the email input on mobile safari only. css is .btn { margin-top: 12px; line-height: 1.4 } and the input has padding 10px. how do i line them up?", "should_trigger": false},
+  {"query": "quick question, how does bun:sqlite compare to better-sqlite3 for read-heavy workloads? not changing anything yet, just curious before i pick one", "should_trigger": false},
+  {"query": "convert this react class component to a function component with hooks, keep the same props: class Clock extends React.Component { state = { now: new Date() }; componentDidMount() { this.t = setInterval(() => this.setState({ now: new Date() }), 1000) } componentWillUnmount() { clearInterval(this.t) } render() { return <span>{this.state.now.toLocaleTimeString()}</span> } }", "should_trigger": false},
+  {"query": "set up a github actions workflow for our bun monorepo that runs bun test and tsc --noEmit on every PR and caches ~/.bun/install/cache", "should_trigger": false},
+  {"query": "write a k6 load test for https://staging.shopfront.test/api/search: ramp to 200 virtual users over 5 minutes, hold for 10, and fail if p95 goes over 400ms", "should_trigger": false},
+  {"query": "can you explain how CSRF tokens differ from SameSite cookies? i have a backend interview on thursday and keep mixing them up", "should_trigger": false},
+  {"query": "build me a todo app with vue 3, express and mongodb, with login. the team only knows vue so please no react", "should_trigger": false}
+]

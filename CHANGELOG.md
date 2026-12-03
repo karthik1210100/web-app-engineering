@@ -1,0 +1,47 @@
+# Changelog
+
+## 1.1.0 — 2026-12-03
+
+Cheaper to run, sharper on reviews, and more of Phase 5 done by scripts instead of by hand.
+
+### Added
+- **`scripts/httpcheck.ts`**: one command checks what a browser and an attacker see:
+  - CSP, framing, nosniff, referrer policy and HSTS;
+  - cookie flags, cross-site writes, CORS for a foreign origin;
+  - error bodies for a 404 and malformed JSON, and the request-size limit.
+
+  It exits 1 on a failure. CI runs it against the starter's production build.
+- **`--start` for `loadcheck.ts` and `httpcheck.ts`**: starts the server, waits until it answers, runs the check, then stops the whole process group, even on Ctrl-C (`scripts/serve.ts`). No stray server is left holding the port, and if another server already answers on that port, the check refuses to run instead of measuring the wrong app.
+- **Three new scanner rules** in `preflight.ts`, each with fixtures it must flag and safe look-alikes it must not:
+  - open redirects to a request-supplied target;
+  - secrets compared with `===`;
+  - fields copied from a raw request body (mass assignment).
+- **Review mode** in SKILL.md, for "is it production-ready?":
+  - no code changes;
+  - probe scripts to confirm findings;
+  - a report with a verdict, findings by severity, what was done well, and what wasn't checked.
+- **Three new eval cases** (six in all):
+  - `review-before-launch`: a gift-card API with ten planted issues and two decoys;
+  - `fix-janky-product-page`: client N+1, a request waterfall, stale search results, layout shift, missing UI states, keyboard access, bundle bloat;
+  - `scale-to-three-processes`: process-local sessions, rate limits, counters, jobs and caches, plus SQLite without WAL or busy_timeout.
+- **A per-user link limit in the starter**: a single conditional `INSERT` in an `IMMEDIATE` transaction, proven by a race test with eight worker processes. The test fails when the guard is removed.
+- **`references/architecture.md` § 7**: what process memory turns into a bug before a second process, and where each piece moves.
+- **`references/performance.md` § 5**: request waterfalls, per-item requests and stale responses.
+- **`tests/trigger-eval.json`**: 20 requests the skill should and shouldn't load for, used to tune its description.
+- **Plugin manifests** (`.claude-plugin/plugin.json`, `marketplace.json`), so it installs with `/plugin install`.
+
+### Changed
+- **The reading list per task size.** SKILL.md's depth table now says which reference sections each task needs, so a medium task no longer loads all five references (about 16k tokens in v1.0's benchmark).
+- **A proportional performance gate.** A load test runs when speed is the request or a hot path is new or changed, seeded at the budgeted volume rather than ten times it.
+- **Starter**: 22 tests (was 20), and `MAX_LINKS_PER_USER` in config.
+
+### Fixed
+- `preflight.ts` false alarms found in the new cases:
+  - the closing line of a multi-line query was read as opening a new template;
+  - a `fetch` whose `signal` sits on a later line of the options object;
+  - SQL built from a constant lookup table (`${SORT[key]}`);
+  - an error's message sent from a handler whose parameter is typed as the app's own error (`err: HttpError`).
+
+## 1.0.0 — 2026-12-02
+
+First release: the six-phase workflow, five references, the starter app, `preflight.ts` and `loadcheck.ts`, three eval cases and CI.

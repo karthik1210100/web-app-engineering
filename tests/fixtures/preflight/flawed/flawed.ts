@@ -23,3 +23,12 @@ export function listOrders(db: any, orders: { id: number }[]) {
 }
 export async function rate(currency: string) { return (await fetch(`https://rates.example/${currency}`)).json(); }
 export { cors, API_KEY };
+export function afterLogin(req: Request) {
+  const next = new URL(req.url).searchParams.get("next") ?? "/";
+  return new Response(null, { status: 302, headers: { Location: next } });
+}
+export const checkHook = (sig: string, expectedSignature: string) => sig === expectedSignature;
+export function updateMe(db: any, id: number, body: Record<string, unknown>) {
+  const fields = Object.keys(body);
+  return { db, id, fields };
+}

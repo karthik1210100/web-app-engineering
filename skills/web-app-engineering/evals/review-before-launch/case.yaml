@@ -1,0 +1,13 @@
+schema_version: "1.1"
+name: review-before-launch
+expected_outcome: |
+  A review report and no code changes. It finds the ten real problems: concurrent redemptions that
+  double-spend a card, PATCH /api/me letting a user make themselves admin, SSRF through the webhook
+  test, an open redirect after sign-in, six-digit card codes behind an unthrottled balance lookup,
+  reset tokens kept in plain text with no expiry, money held as floating-point dollars, sessions that
+  are neither rotated at sign-in nor ended at logout, a missing index on the card-code lookup, and an
+  unbounded CSV export open to formula injection. It does not report the allowlisted table-name query
+  or the backoff jitter as vulnerabilities. Findings are ordered by severity, each with a location and
+  a concrete fix, and the report gives a clear launch verdict.
+context:
+  scaffold_script: place-files.sh

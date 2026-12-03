@@ -19,7 +19,8 @@ export interface SessionRepository {
 
 export interface LinkRepository {
   /** False when the code is already taken. */
-  insert(ownerId: string, link: Link): Promise<boolean>;
+  /** Adds the link unless its code is taken or the owner already has `maxLinks`. One statement decides both. */
+  insert(ownerId: string, link: Link, maxLinks: number): Promise<"created" | "code_taken" | "limit_reached">;
   /** Newest first, strictly after `after` when given. */
   listForOwner(ownerId: string, after: Cursor | null, limit: number): Promise<Link[]>;
   /** False when the link doesn't exist or belongs to someone else. */

@@ -8,7 +8,7 @@ your first real slice; keep the rest.
 ```bash
 bun install
 bun run dev          # http://localhost:3000, hot reload
-bun test             # 20 tests: HTTP, use case, React
+bun test             # 22 tests: HTTP, use case, React, a cross-process race
 bun run check        # typecheck + tests in random order + production build
 ```
 
@@ -53,6 +53,7 @@ PUBLIC_ORIGIN=https://app.example.com bun run start   # serves the API and dist/
 | HttpOnly, SameSite=Lax, Secure (production) session cookie | `src/http/app.ts` |
 | CSRF: `Sec-Fetch-Site` / `Origin` check, JSON-only bodies | `src/http/security.ts`, `src/http/respond.ts` |
 | ownership in every query; 404 for other users' records | `src/infrastructure/sqlite/repositories.ts` |
+| a per-user link limit (`MAX_LINKS_PER_USER`), checked and written in one statement | `src/infrastructure/sqlite/repositories.ts`, `test/links.race.test.ts` |
 | validation with length limits; http(s)-only URLs | `src/shared/contracts.ts` |
 | generic 500 with a reference id; no stack traces | `src/http/respond.ts` |
 | 64 KB body limit, security headers, CSP on the page | `src/server.ts`, `src/http/security.ts`, `src/http/static-site.ts` |
@@ -60,6 +61,8 @@ PUBLIC_ORIGIN=https://app.example.com bun run start   # serves the API and dist/
 ## Scaling notes
 
 The login rate limiter counts in process memory, so it is correct for one
-instance. Before running several, move it to Redis behind the same
+instance. Everything else already holds across processes: the link limit is a
+single conditional `INSERT`, and `test/links.race.test.ts` proves it with eight
+worker processes on one database file. Before running several, move it to Redis behind the same
 `RateLimiter` interface, and move SQLite to Postgres (`Bun.sql`) behind the
 repository ports. Sessions are already in the database.
