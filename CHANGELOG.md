@@ -27,13 +27,14 @@ Sharper on reviews, more of Phase 5 done by scripts instead of by hand, and a st
 - **A per-user link limit in the starter**: a single conditional `INSERT` in an `IMMEDIATE` transaction, proven by a race test with eight worker processes. The test fails when the guard is removed.
 - **`references/architecture.md` § 7**: what process memory turns into a bug before a second process, and where each piece moves.
 - **`references/performance.md` § 5**: request waterfalls, per-item requests and stale responses.
-- **`tests/trigger-eval.json`**: 20 requests the skill should and shouldn't load for, used to tune its description.
+- **`tests/trigger-eval.json`**: 20 requests the skill should and shouldn't load for. Five descriptions were tried against them; none did better than the current one, so it is unchanged. Every description loaded the skill in only about one run in ten of the requests that should load it, and never for the others.
 - **Plugin manifests** (`.claude-plugin/plugin.json`, `marketplace.json`), so it installs with `/plugin install`.
 
 ### Changed
 - **The reading list per task size.** SKILL.md's depth table says which reference sections each task needs, and Phases 2 and 3 point to it, so a medium task need not load all five references (about 16k tokens). In the v1.1 benchmark the runs still read every file in full, because those phases said "Read `references/…`" without a qualifier; that wording is fixed, but no run has measured the fix yet.
 - **A proportional performance gate.** A load test runs when speed is the request or a hot path is new or changed, seeded at the budgeted volume rather than ten times it.
 - **Starter**: 25 tests (was 20), and `MAX_LINKS_PER_USER` in config.
+- **Five eval expectations** reworded where an iteration-2 grader showed them to be ambiguous or too loose: a review finding's file and line must match the code, a race test must fail when its guard is removed, refusing a tampered price counts as safe, an atomic per-item claim counts as running a job once, and an explained interface change to an original test is allowed.
 
 ### Fixed
 - **The starter failed when several copies started at once** on one new database file: in a test of 16 processes, 14 failed with "database is locked" or "table already exists". Three changes in `db.ts`, each found by a benchmark run and proven by `test/startup.race.test.ts`:
