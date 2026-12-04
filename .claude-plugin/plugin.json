@@ -1,0 +1,24 @@
+{
+  "name": "web-app-engineering",
+  "version": "1.1.0",
+  "description": "Plan, build, extend, review or harden a Bun + React web app like a senior engineer: scenarios and threats before code, tested vertical slices, and measured security, speed and scale before done.",
+  "author": {
+    "name": "Karthikeyan",
+    "url": "https://github.com/karthik1210100"
+  },
+  "homepage": "https://github.com/karthik1210100/web-app-engineering",
+  "repository": "https://github.com/karthik1210100/web-app-engineering",
+  "license": "MIT",
+  "keywords": [
+    "bun",
+    "react",
+    "web-app",
+    "security",
+    "performance",
+    "testing",
+    "owasp"
+  ],
+  "experimental": {
+    "evals": "skills/web-app-engineering/evals"
+  }
+}

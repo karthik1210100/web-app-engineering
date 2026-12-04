@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: fix-janky-product-page
+expected_outcome: |
+  A targeted fix of the existing Bun + React product page, not a rewrite. Reviews load in a fixed number
+  of requests instead of one per product card; /api/me and /api/products load in parallel or combined;
+  search is debounced, and a stale response can no longer overwrite a newer one, proven by a test; images
+  reserve their space so the grid doesn't shift; loading, error and empty states render and component tests
+  cover them; the search input has a label, cards and their actions work from the keyboard, and the
+  icon-only cart button has an accessible name; the client bundle no longer carries all of lodash, with the
+  gzipped size before and after in the report; and sorting no longer runs over every product on every
+  render. The original tests still pass (or each change to one is explained as a contract change), plain `bun test` passes after a fresh `bun install`, and
+  `bunx tsc --noEmit` is clean.
+context:
+  scaffold_script: place-files.sh

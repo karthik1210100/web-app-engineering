@@ -1,0 +1,25 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; color: #222; background: #faf8f5; }
+.page { max-width: 1200px; margin: 0 auto; padding: 16px; }
+.top { display: flex; align-items: baseline; gap: 16px; }
+.top h1 { margin: 0 auto 0 0; font-size: 1.5rem; }
+.toolbar { display: flex; gap: 8px; margin: 16px 0 8px; }
+.search { flex: 1; padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
+select { padding: 8px; border-radius: 8px; border: 1px solid #ccc; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.chip { border: 1px solid #ccc; background: #fff; border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.chip.active { background: #222; color: #fff; border-color: #222; }
+.count { opacity: 0.6; font-size: 0.8em; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.card { position: relative; background: #fff; border-radius: 12px; overflow: hidden; cursor: pointer; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+.card:hover { box-shadow: 0 4px 12px rgb(0 0 0 / 0.12); }
+.card-image { display: block; width: 100%; }
+.card-body { padding: 10px 12px 14px; }
+.card-body h3 { font-size: 0.95rem; margin: 0 0 6px; }
+.price { font-weight: 600; }
+.rating { display: block; margin-top: 4px; font-size: 0.85rem; color: #8a6d1f; }
+.icon-button { position: absolute; top: 8px; right: 8px; border: 0; border-radius: 999px; background: #fff; padding: 6px; cursor: pointer; }
+.more { display: block; margin: 24px auto; padding: 10px 24px; border-radius: 8px; border: 1px solid #222; background: #fff; cursor: pointer; }
+.overlay { position: fixed; inset: 0; background: rgb(0 0 0 / 0.4); display: grid; place-items: center; }
+.details { background: #fff; border-radius: 12px; padding: 20px; max-width: 480px; width: 90%; }
+.details-image { width: 100%; border-radius: 8px; }

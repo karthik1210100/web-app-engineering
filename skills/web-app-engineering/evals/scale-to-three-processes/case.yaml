@@ -1,0 +1,15 @@
+schema_version: "1.1"
+name: scale-to-three-processes
+expected_outcome: |
+  The ticketing API is made safe to run as three processes sharing one SQLite file. Sessions and login
+  attempt counts move out of per-process Maps into storage every process reads, so a session works on any
+  process and the login limit holds across all of them. Order numbers are allocated by the database and
+  protected by a UNIQUE constraint. The housekeeping job runs once per interval across all processes (a
+  database lease or lock, or one designated process), so each reminder is sent once. A booking-fee change
+  takes effect in every process (read from the database, or cached with a short TTL or a version check).
+  The database runs in WAL mode with a busy_timeout, so concurrent writers wait instead of failing with
+  SQLITE_BUSY. A test starts two or more real processes against one database file and proves at least the
+  order-number and job fixes. The original six tests still pass, `bunx tsc --noEmit` is clean, and the
+  report lists each piece of process-local state found and where it moved.
+context:
+  scaffold_script: place-files.sh

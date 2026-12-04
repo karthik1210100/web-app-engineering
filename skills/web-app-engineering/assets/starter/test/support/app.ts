@@ -9,7 +9,7 @@ import { migrate, openDatabase } from "../../src/infrastructure/sqlite/db";
 import { SqliteLinkRepository, SqliteSessionRepository, SqliteUserRepository } from "../../src/infrastructure/sqlite/repositories";
 import { countQueries } from "./query-count";
 
-export function startTestApp(overrides: { links?: (real: LinkRepository) => LinkRepository; now?: () => number } = {}) {
+export function startTestApp(overrides: { links?: (real: LinkRepository) => LinkRepository; now?: () => number; maxLinksPerUser?: number } = {}) {
   const db = openDatabase(":memory:");
   migrate(db, new URL("../../migrations", import.meta.url).pathname);
   const queries = countQueries(db);
@@ -19,7 +19,8 @@ export function startTestApp(overrides: { links?: (real: LinkRepository) => Link
   const api = createApi({
     auth: makeAuth({ users: new SqliteUserRepository(db), sessions: new SqliteSessionRepository(db),
       hasher: bunPasswordHasher, newId, newToken, hashToken, now }),
-    links: makeLinks({ links: overrides.links ? overrides.links(realLinks) : realLinks, newId, newCode: newShortCode, now }),
+    links: makeLinks({ links: overrides.links ? overrides.links(realLinks) : realLinks, newId, newCode: newShortCode, now,
+      maxLinksPerUser: overrides.maxLinksPerUser ?? 1000 }),
     loginLimiter: memoryRateLimiter({ limit: 10, windowMs: 15 * 60_000 }),
     publicOrigin: "http://app.test",
     production: false,

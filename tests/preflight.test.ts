@@ -31,6 +31,20 @@ describe("preflight", () => {
     expect(found("error-message")).toEqual([17]);
     expect(found("query-in-loop")).toEqual([21]);
     expect(found("fetch-no-timeout")).toEqual([24]);
+    expect(found("open-redirect")).toEqual([28]);
+    expect(found("timing-unsafe-compare")).toEqual([30]);
+    expect(found("mass-assignment")).toEqual([32]);
+  });
+
+  // Flaws a review of v1.1 found the scanner missing, each in its own file so its line numbers stand alone.
+  test.each([
+    ["stray-backtick.ts", "sql-interpolation", [3, 9]],   // a backtick in a comment or a regex above multi-line SQL
+    ["error-handler.ts", "error-message", [6, 10]],       // an error handler whose parameter is typed as the app's error
+    ["timing.ts", "timing-unsafe-compare", [2, 6]],       // === after a typeof or length guard on the same line
+    ["random.ts", "weak-random", [1, 2]],                 // a code from Math.random() with "retry" in a comment, or after a delay key
+  ] as const)("flags %s (%s)", async (file, rule, lines) => {
+    const { hits, out } = await preflight(join(import.meta.dir, "fixtures/preflight/missed", file));
+    expect(hits.filter((h) => h.rule === rule).map((h) => h.line), out).toEqual([...lines]);
   });
 
   test("stays quiet on safe code shaped like common false alarms", async () => {

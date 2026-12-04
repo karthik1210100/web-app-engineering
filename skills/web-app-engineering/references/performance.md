@@ -2,7 +2,7 @@
 
 Phases 3 and 5 of `web-app-engineering`. The rule: **measure, change one thing, measure again.** An optimization without a before-and-after number is a guess, and a guess often adds complexity for nothing.
 
-Contents: 1. Budgets · 2. Finding the bottleneck · 3. Database · 4. Server · 5. Frontend · 6. Measuring in the browser
+Contents: 1. Budgets · 2. Finding the bottleneck · 3. Database · 4. Server · 5. Frontend (requests, bundle, LCP, INP, CLS) · 6. Measuring in the browser
 
 ## 1. Budgets
 
@@ -21,7 +21,7 @@ Write them in the design note before building; Phase 5 reports against them.
 
 ## 2. Finding the bottleneck
 
-1. **Reproduce with numbers:** `bun <skill>/scripts/loadcheck.ts http://localhost:3000/api/x --concurrency 20 --duration 10 --budget-p95 200`.
+1. **Reproduce with numbers:** `bun <skill>/scripts/loadcheck.ts http://localhost:3999/api/x --start "PORT=3999 bun run start" --concurrency 20 --duration 10 --budget-p95 200`. `--start` runs the server for the measurement and stops it afterwards, so no stray process holds the port; drop it to measure a server that is already running. Seed the row count your Phase 1 budget names: a load test on an empty table measures nothing, and one on ten times the real volume spends the time budget on setup.
 2. **Split the time:** is it the database, an outbound call, CPU in JavaScript, or the network and bundle? Time each part with `performance.now()`, or log query durations in development.
 3. **Fix the biggest share first.** It is usually a query: missing index, N+1, or no limit.
 4. **Re-run the same command** and put both numbers in the report.
@@ -98,6 +98,11 @@ for f in dist/public/*.js; do echo "$f $(gzip -9c "$f" | wc -c) bytes gzipped"; 
 - Heavy routes or widgets (charts, editors, maps) load on demand: `const Chart = lazy(() => import("./Chart"))` inside `<Suspense>`.
 - Full zod adds about 22 KB gzipped to the browser bundle; `zod/mini` is about 6 KB for the same schemas. Use it for the shared contracts when the budget is tight; it works on the server too.
 - Prefer the platform: `Intl.DateTimeFormat` and `Intl.NumberFormat` instead of date and number libraries; CSS instead of animation libraries.
+
+**Requests.** The network is usually the slowest part of a page, so count requests before tuning renders:
+- start independent requests together (`Promise.all`, or one endpoint that returns what the screen needs), never one after another;
+- never one request per list item: return what each card needs with the list, or fetch the details for the visible items in one batched call;
+- debounce requests driven by typing (about 250 ms) and abort the previous one, so a slow early response can't replace a newer one.
 
 **LCP** (the main content appears quickly):
 - the server answers fast; the page's first data request starts immediately (in the first effect, or kicked off before React renders);

@@ -57,7 +57,7 @@ Depth scales with the task. A bug fix gets a five-row scenario list; a new app g
 
 ```
 skills/web-app-engineering/
-├── SKILL.md                    the workflow (~160 lines)
+├── SKILL.md                    the workflow (~180 lines), with what to read for each task size
 ├── references/
 │   ├── analysis.md             scenario catalogue, matrix format, STRIDE, failure modes, thinking tools
 │   ├── architecture.md         layout, dependency rule, contracts, data, HTTP, frontend, scaling path
@@ -66,16 +66,20 @@ skills/web-app-engineering/
 │   └── testing.md              bun test layers, HTTP tests, fakes, React tests, concurrency, time zones
 ├── assets/
 │   ├── design-note.md          the template for phases 1–3
-│   └── starter/                a working Bun + React app to copy (accounts, one example feature, 20 tests)
+│   └── starter/                a working Bun + React app to copy (accounts, one example feature, 25 tests incl. two cross-process races)
 ├── scripts/
-│   ├── preflight.ts            grep-based risk scan: injection, leaked errors, weak tokens, CORS *, N+1 loops …
-│   └── loadcheck.ts            latency check: p50/p95/p99, RPS, error rate, exits 1 over budget
-└── evals/                      three test cases, runnable with `claude plugin eval`
-tests/                          scanner tests (planted flaws it must catch, safe code it must not flag) and skill structure tests
-.github/workflows/ci.yml        runs on every push and weekly: the tests above, the starter's full check, the eval apps
+│   ├── preflight.ts            grep-based risk scan: injection, mass assignment, open redirects, leaked errors, weak tokens, CORS *, N+1 loops …
+│   ├── httpcheck.ts            what a browser and an attacker see: headers, cookie flags, cross-site writes, CORS, error bodies, body limit
+│   ├── loadcheck.ts            latency check: p50/p95/p99, RPS, error rate, exits 1 over budget; --start runs the server for you
+│   └── serve.ts                starts a server for the two checks above and always stops it
+└── evals/                      six test cases, runnable with `claude plugin eval`
+tests/                          tests for the three scripts (planted flaws they must catch, safe code they must not flag),
+                                skill structure tests, and trigger-eval.json (20 requests the skill should and shouldn't load for)
+.claude-plugin/                 plugin and marketplace manifests, so Claude Code can install it as a plugin
+.github/workflows/ci.yml        runs on every push and weekly: the tests above, the starter's full check and HTTP check, the eval apps
 ```
 
-**The starter** is the skill's patterns as running code, not a sketch: argon2id passwords, hashed session tokens, an HttpOnly SameSite cookie, a login rate limit per IP and per account, a CSRF check, ownership in every query, keyset pagination, a CSP on the page, a generic 500 with a reference id, a query-plan test and an N+1 guard. `bun run check` runs the typecheck, the tests in random order and the production build.
+**The starter** is the skill's patterns as running code, not a sketch: argon2id passwords, hashed session tokens, an HttpOnly SameSite cookie, a login rate limit per IP and per account, a CSRF check, ownership in every query, keyset pagination, a CSP on the page, a generic 500 with a reference id, a query-plan test, an N+1 guard, and a per-user limit enforced by a single conditional `INSERT` with a race test across eight processes. `bun run check` runs the typecheck, the tests in random order and the production build.
 
 Every code example in the references was run against Bun 1.4.5, React 19 and zod 4 before it was written down. Some of what that turned up:
 
@@ -86,7 +90,13 @@ Every code example in the references was run against Bun 1.4.5, React 19 and zod
 
 ## Quick start
 
-**1. Install** with the [`skills`](https://skills.sh) CLI:
+**1. Install** as a Claude Code plugin:
+
+```
+/plugin install web-app-engineering --marketplace karthik1210100/web-app-engineering
+```
+
+Or with the [`skills`](https://skills.sh) CLI, for other agents too:
 
 ```bash
 npx skills add https://github.com/karthik1210100/web-app-engineering --skill web-app-engineering
@@ -99,41 +109,53 @@ Or copy the folder yourself: `cp -r skills/web-app-engineering ~/.claude/skills/
 **3. Use the scripts on any Bun project:**
 
 ```bash
-bun skills/web-app-engineering/scripts/preflight.ts src web
-bun skills/web-app-engineering/scripts/loadcheck.ts http://localhost:3000/api/items --concurrency 20 --duration 10 --budget-p95 200
+S=skills/web-app-engineering/scripts
+bun $S/preflight.ts src web
+bun $S/httpcheck.ts http://localhost:3999 --start "PORT=3999 bun run start" --write /api/items \
+  --cookie-request "POST /api/auth/login" --cookie-body '{"email":"me@example.com","password":"…"}'
+bun $S/loadcheck.ts http://localhost:3999/api/items --start "PORT=3999 bun run start" --concurrency 20 --duration 10 --budget-p95 200
 ```
 
-`loadcheck.ts` generates load. Point it only at servers you own.
+`--start` runs the server for the check and stops it afterwards. Each script exits 1 on a failure, so it can gate CI. `loadcheck.ts` generates load and `httpcheck.ts` sends a cross-site write and an oversized body: point them only at servers you own.
 
 ## How it was tested
 
-Three realistic tasks, each run twice by the same model (Claude Opus 5.5) in separate agents: once with this skill and once without. A grader agent that didn't know which run was which copied each result into a fresh folder, ran its tests, and judged 41 checks against the code itself. It sent real attacks (SQL injection payloads, another user's order id, a tampered price, a rates provider that never answers) and raced bookings across processes.
+Six realistic tasks, each run three times by the same model (Claude Opus 5.5) in separate agents: with this skill (v1.1), with the previous version (v1.0), and with no skill. A grader agent saw the three results under neutral labels and judged each against the code itself. It reinstalled and ran the tests, removed guards to see whether the tests caught it, sent real attacks (SQL injection, another user's order, a tampered price, a cross-site POST) and ran three server processes against one database file.
 
-| Test case | What it asks for | With the skill | Without |
-|---|---|---|---|
-| **Booking app from scratch** | A yoga studio's classes, accounts and bookings, with a race for the last spot and studio time (Asia/Kolkata) | 14 / 14 | 13 / 14 |
-| **A feature in an existing app** | Due dates and a "Due soon" view for a team in Bengaluru, London and New York, in the app's own style | 12 / 12 | 12 / 12 |
-| **Harden and speed up an API** | A shop API with 14 planted flaws: injection, IDOR, client-set prices, N+1, leaked stack traces … | 15 / 15 | 13 / 15 |
-| **Total** | | **41 / 41** | **38 / 41** |
+| Test case | What it asks for | v1.1 | v1.0 | No skill |
+|---|---|---|---|---|
+| **Booking app from scratch** | A yoga studio's classes, accounts and bookings, with a race for the last spot and studio time | 15 / 15 | 15 / 15 | 15 / 15 |
+| **A feature in an existing app** | Due dates and a "Due soon" view for a team in three time zones, in the app's own style | 12 / 12 | 12 / 12 | 10 / 12 |
+| **Harden and speed up an API** | A shop API with 14 planted flaws: injection, IDOR, client-set prices, N+1, leaked stack traces … | 16 / 16 | 16 / 16 | 10 / 16 |
+| **Review before launch** | A gift-card API with ten planted issues and two decoys; report only, no code changes | 15 / 15 | 14 / 15 | 15 / 15 |
+| **Fix a janky product page** | Per-card requests, a request waterfall, stale search results, layout shift, keyboard access | 11 / 12 | 11 / 12 | 9 / 12 |
+| **Scale to three processes** | Sessions, rate limits, counters, jobs and caches that lived in one process's memory | 10 / 10 | 10 / 10 | 9 / 10 |
+| **Total** | | **79 / 80** | **78 / 80** | **68 / 80** |
 
-The runs without the skill missed three checks:
-- the shop's order list stayed unbounded
-- its findings report didn't say how each fix was verified
-- the booking app's plain `bun test` failed 25 client tests, which needed a preload only its own script supplied
+What the runs without the skill missed:
+- **The API:** it kept `Access-Control-Allow-Origin: *`, left the order list unbounded, had no test that counts queries, and had no cross-site check beyond the SameSite cookie (every cross-site order the grader sent went through). Its findings didn't say which test verifies each fix.
+- **Due dates:** it accepted a fixed offset such as `+05:30` as a time zone, and one of its tests passed only in file order.
+- **The product page:** plain `bun test` exited 1 on every run, from an error raised between tests, and two of its three UI states had no test.
 
 **Read the numbers honestly.**
-- The model is already strong without the skill: 38 of the 41 checks passed both ways.
-- The skill's gains are at the edges, plus work the checks don't count:
-  - a design note with a numbered scenario matrix
-  - p95 latencies measured against budgets
-  - in the existing app, the main list's query plan left unchanged
-- It costs more: about 62% more tokens per task (260k against 161k on average). Time was mixed: slower on two tasks, faster on one.
-- There was one run per configuration, so read this as a direction, not proof.
+- The skill helps most when hardening or changing existing code. On a new app and on a review, the model already does well without it.
+- v1.1 and v1.0 are one check apart. With one run per configuration, that difference is noise.
+- **v1.1 is not cheaper.** It used 269k tokens per task on average, against 226k for v1.0 and 162k without a skill. Its runs still read every reference in full, because two phases said "read the reference" without pointing at the per-task reading list. That wording is fixed in this release, but no run has measured the fix yet.
+- Times aren't comparable. The runs shared one machine, and six of the 18 were paused for about two hours by a usage limit and then resumed.
+- In both rounds, the file that maps the grader's labels to configurations sat in a folder the graders could read. One grader noticed and said it graded the code only. The mapping now lives elsewhere.
 
-**What the test changed in the skill:**
-- **The bundled scanner was too noisy.** It raised 12 false "high" alarms on the runs without the skill and made the runs with it mark 7 safe lines as ignored. It now raises none on all six results and still flags every planted flaw. [`tests/preflight.test.ts`](tests/preflight.test.ts) keeps it that way: `bun test tests/`.
-- **Race tests now run across processes.** An in-process race test still passed with the capacity guard removed, because `bun:sqlite` calls are synchronous. The skill now races separate processes and breaks the guard on purpose to show the test fails.
-- **Reports and tests are held to stricter rules.** Reports must word every claim exactly as it was measured, and plain `bun test` must pass after a fresh install.
+**What this round changed in the skill:**
+- **Two starter bugs**, each found independently by three runs:
+  - several copies starting on one new database file failed (14 of 16 in a test), with "database is locked" or "table already exists";
+  - the React test helper gave a DOM only to the first component test file.
+
+  Both are fixed, and each has a test that failed first.
+- **The scanner** no longer flags `Math.random()` used for retry jitter.
+- **Five eval expectations** were tightened or clarified where a grader showed them to be ambiguous.
+
+**The first round** (v1.0, three cases, with and without the skill) scored 41 / 41 against 38 / 41. It made the scanner quieter (12 false "high" alarms down to none), moved race tests across processes (an in-process race passed with the guard removed, because `bun:sqlite` calls are synchronous), and made reports word every claim as it was measured.
+
+**Triggering.** Five descriptions were tried against 20 requests the skill should and shouldn't load for, three runs each. None loaded the skill for a request it shouldn't. None loaded it reliably for a request it should, either: about one run in ten, because the model often starts on a coding task without loading any skill. No rewrite did better on the held-out requests, so the description is unchanged. To be sure the skill is used, ask for it by name (see Quick start).
 
 **Continuous checks.** [CI](.github/workflows/ci.yml) runs on every push and once a week:
 - `bun test tests/`: the scanner's regression tests, and checks that SKILL.md's metadata, every file it points to and every eval case are well formed

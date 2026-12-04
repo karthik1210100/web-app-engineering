@@ -2,7 +2,7 @@
 name: web-app-engineering
 description: Plan, build, extend, review or harden a Bun + React web app the way a senior engineer would. Frame the problem, map every scenario and threat before coding, design clean boundaries, build in tested vertical slices, and prove security, performance and scalability before calling it done. Use this whenever the user asks to build, scaffold, add a feature to, refactor, review, secure, speed up or scale a web app, API or full-stack project on Bun (Bun.serve, bun:sqlite, Bun.sql, bun test) with a React frontend, even if they only say "make me an app", "add X to my app", "is this production-ready?", "why is it slow?" or "make it secure".
 metadata:
-  version: 1.0.0
+  version: 1.1.0
 ---
 
 # Web App Engineering (Bun + React)
@@ -11,13 +11,14 @@ An app that survives real users is the product of decisions made **before** the 
 
 ## Match the depth to the task
 
-| Task | Example | What to write down before coding |
-|---|---|---|
-| Small | a bug, one endpoint, one component | a 5–10 row scenario list in your reply |
-| Medium | a feature across API and UI | `assets/design-note.md` sections 1–5, kept short |
-| Large | a new app or subsystem | the full design note, plus a decision record for each hard-to-reverse choice |
+| Task | Example | Write down before coding | Read |
+|---|---|---|---|
+| Small | a bug, one endpoint, one component | a 5–10 row scenario list in your reply | the reference sections your change touches |
+| Medium | a feature across API and UI | `assets/design-note.md` sections 1–5, kept short | `analysis.md` § 2, plus the sections of the other references your change touches |
+| Large | a new app or subsystem, going multi-process | the full design note, plus a decision record for each hard-to-reverse choice | each reference as its phase comes |
+| Review | "is it production-ready?", "review this" | nothing: the review report is the output | `analysis.md`, `security.md`, then the sections of the others the code needs |
 
-Every size still runs Phase 5. The depth changes the paperwork, never the proof.
+Read the sections you need rather than every file: context spent on guidance that doesn't apply is context the task doesn't get. `grep -n '^## ' <skill>/references/*.md` lists every section with its line number, so you can read just that range. Every size still runs Phase 5 (a review runs the checks that need no code change). The depth changes the paperwork, never the proof.
 
 ## Phase 0: Read before you write
 
@@ -32,9 +33,11 @@ bun test 2>&1 | tail -5                                          # the baseline
 
 Write the baseline down: "no regressions" means the same tests still pass afterwards.
 
-**For a new app**, start from the starter rather than a blank folder: `cp -r <skill>/assets/starter <app> && cd <app> && bun install && bun run check`. It is a working Bun + React app (accounts, one example feature, 20 tests, CSP, CSRF check, rate limit) whose patterns `references/` explains. Keep its foundations and replace the example `links` feature with your first slice; its README lists the steps. `<skill>` is this skill's folder.
+**For a new app**, start from the starter rather than a blank folder: `cp -r <skill>/assets/starter <app> && cd <app> && bun install && bun run check`. It is a working Bun + React app (accounts, one example feature, 25 tests including two cross-process race tests, CSP, CSRF check, rate limit) whose patterns `references/` explains. Keep its foundations and replace the example `links` feature with your first slice; its README lists the steps. `<skill>` is this skill's folder.
 
 **Done when:** you can name the composition root, the data layer, the test command and the baseline result.
+
+**For a review** (the user asked what is wrong, not for changes), keep the code as it is: no edits, no fixes. Run Phase 0, then Phase 2 against the code as written, and prove what you can: a probe script in a scratch folder (two concurrent requests, a crafted id, a 2 MB body) turns a suspicion into a finding. A pattern that looks risky but is safe in context is not a finding: judge what the code can actually do (where the value comes from, what it is used for), not what it resembles, and say why it is safe if a reader might worry. The scanner's hits are questions, not verdicts. Then write the review report in Phase 6.
 
 ## Phase 1: Frame
 
@@ -50,7 +53,7 @@ Write the baseline down: "no regressions" means the same tests still pass afterw
 
 ## Phase 2: Analyze scenarios, threats and failure modes
 
-Finding a bug in a table costs minutes; finding it in production costs users. Read `references/analysis.md`, then:
+Finding a bug in a table costs minutes; finding it in production costs users. Read the parts of `references/analysis.md` your task size calls for (the table above), then:
 
 1. **Scenario matrix.** Walk every category in the catalogue for each entry point (route, form, job, callback). One row per scenario: the expected behaviour, where it is enforced, and the test that proves it.
 2. **Threat model.** Run each entry point through the OWASP Top 10:2025 lenses in `references/security.md`. Every risk that applies gets a control and a test.
@@ -61,7 +64,7 @@ Finding a bug in a table costs minutes; finding it in production costs users. Re
 
 ## Phase 3: Design
 
-Read `references/architecture.md`, then decide and write down:
+Read the sections of `references/architecture.md` your design touches (the table at the end), then decide and write down:
 
 - **Boundaries.** `domain ← application (use cases + ports) ← infrastructure / http ← server.ts`; in the browser, `api client → hooks → components`.
 - **Contracts.** Zod schemas in `src/shared/contracts.ts`, used by server validation and the client alike. One error shape, `{ errors: [{ field?, detail }] }`, with the right status code. In an existing app, extend the validation and error helpers it already has; a second validation style beside the first costs more than either one alone.
@@ -99,12 +102,13 @@ Run every gate and keep the evidence (the command and its result) for the report
 
 | Gate | How |
 |---|---|
-| Tests | Plain `bun test` after a fresh `bun install`: all green, including the Phase 0 baseline. If some tests need a DOM or a preload, wire it in so the plain command works (`bunfig.toml` `[test] preload`, or an import at the top of those test files), because that is the command people and CI run. Then `bun test --randomize` once, to catch tests that pass only in file order. For each guard whose test passed on its first run, break the guard on purpose and confirm the test fails |
+| Tests | Plain `bun test` after a fresh `bun install`: all green, including the Phase 0 baseline. If some tests need a DOM or other setup, wire it in so the plain command works, because that is the command people and CI run. For React tests, that means a helper each test file imports first and calls, like the starter's `withDom()`, never a global happy-dom preload, which breaks the server tests (`references/testing.md` § 5). Then `bun test --randomize` once, to catch tests that pass only in file order. For each guard whose test passed on its first run, break the guard on purpose and confirm the test fails; a test you watched fail for the right reason has already proved itself |
 | Types | `bunx tsc --noEmit`, or the project's typecheck script |
 | Build | `bun build ./web/index.html --production --public-path=/ --outdir=dist/public` succeeds (`--public-path=/` keeps deep links working); first-route JS within budget |
 | Preflight | `bun <skill>/scripts/preflight.ts src web`: fix every hit, or say why it is safe |
+| HTTP | `bun <skill>/scripts/httpcheck.ts <url> --start "<command that starts the app>" --write <a POST route> --cookie-request "POST <sign-in route>" --cookie-body '<json>'`: page headers, cookie flags, cross-site writes, CORS, error bodies and the body limit in one run, instead of hand-written `curl` checks. A `WARN` means the route answered before the check could show; point it at a route that accepts the request |
 | Security | each line of the checklist in `references/security.md`: pass, fixed, or n.a. with a reason |
-| Performance | each list query's `EXPLAIN QUERY PLAN` shows an index and no temp sort; queries per request don't grow with rows; `bun <skill>/scripts/loadcheck.ts <url> --budget-p95 <ms>` passes |
+| Performance | each list query's `EXPLAIN QUERY PLAN` shows an index and no temp sort, and queries per request don't grow with rows (a query-count test). Add a load test when speed is the request, or a hot path is new or changed (a list, a search, a page every visitor loads): seed the volume from your Phase 1 budget, not ten times it, then `bun <skill>/scripts/loadcheck.ts <url> --start "<command>" --budget-p95 <ms>`, which starts the server, measures and stops it. Otherwise say the load test wasn't needed and why |
 | Real use | start the production build and walk the main journeys like a user: once keyboard-only, once at phone width (if the window can't be resized, say so). Read the console; errors from `chrome-extension://` belong to the browser's extensions, not the app. Without a browser, drive the same journeys over HTTP with `curl` |
 
 **Done when:** every gate has evidence, and every failure is either fixed or listed as a known gap with its risk.
@@ -122,6 +126,17 @@ End with this structure:
 ## Decisions and trade-offs
 ## Known gaps and next steps
 ```
+
+**For a review**, use this structure instead:
+
+```markdown
+## Verdict                (ready / ready after the critical items / not ready, in one paragraph)
+## Findings               (most severe first: severity · where (file:line) · what can happen · the fix · how you confirmed it)
+## What is already done well
+## What I didn't check, and why
+```
+
+Severity: **Critical** means exploitable now against money, accounts or data; **High** is serious with one precondition; **Medium** is a real weakness or a scaling limit; **Low** is hygiene. A finding you couldn't confirm is labelled *suspected*.
 
 Every number and claim in the report comes from a command you ran in this session, worded as exactly as what it measured. Say "worker processes", not "server processes", if that is what the test starts. If you say the tests were red first, name the ones that weren't. When a check was skipped, the report says so.
 
@@ -148,11 +163,13 @@ Check with the user before you:
 
 | File | Read it |
 |---|---|
-| `references/analysis.md` | Phase 2: the scenario catalogue, matrix format, threat and failure-mode prompts |
-| `references/architecture.md` | Phase 3 (and Phase 0 for a new app): layout, boundaries, contracts, data, scaling |
-| `references/security.md` | Phases 2 and 5: OWASP Top 10:2025 mapped to Bun and React controls, with code |
-| `references/performance.md` | Phases 3 and 5: budgets, server, database and frontend techniques, measuring |
-| `references/testing.md` | Phase 4: test layers with `bun test`, fakes, HTTP and React tests |
+| `references/analysis.md` | Phase 2 and reviews: the scenario catalogue (§ 2) is the part every medium task needs |
+| `references/architecture.md` | Phase 3: layout and the dependency rule for a new app (§ 1–2), contracts (§ 3), data (§ 4), frontend (§ 6), more than one process (§ 7) |
+| `references/security.md` | Phases 2 and 5 and reviews: the OWASP item for each risk you found, and the checklist at the end for Phase 5 |
+| `references/performance.md` | when there is a budget to meet: database (§ 3), server (§ 4), frontend requests, bundle and Web Vitals (§ 5) |
+| `references/testing.md` | Phase 4: HTTP tests (§ 3), React tests (§ 5), concurrency, time and pagination (§ 7) |
 | `assets/design-note.md` | Phases 1–3: the template to fill in |
 | `assets/starter/` | Phase 0 for a new app: the working app to copy; also a worked example of every pattern |
-| `scripts/preflight.ts`, `scripts/loadcheck.ts` | Phase 5: a risk scan and a latency check |
+| `scripts/preflight.ts` | Phase 5 (and reviews): a grep-based risk scan; every hit is a question, not a verdict |
+| `scripts/httpcheck.ts` | Phase 5: what a browser and an attacker see over HTTP (headers, cookies, cross-site writes, CORS, errors, body limit) |
+| `scripts/loadcheck.ts` | Phase 5: p50/p95/p99 and error rate against a budget; `--start` runs the server for the check |
