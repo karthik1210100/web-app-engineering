@@ -105,7 +105,7 @@ describe("links", () => {
     expect(await cost()).toBe(small);
   });
 
-  test("a user can keep at most the link limit; deleting one frees a slot (S-09)", async () => {
+  test("a user can keep at most the link limit; deleting one frees a slot (S-19)", async () => {
     const limited = startTestApp({ maxLinksPerUser: 2 });
     try {
       const call = limited.client();

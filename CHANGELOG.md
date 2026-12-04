@@ -10,8 +10,8 @@ Sharper on reviews, more of Phase 5 done by scripts instead of by hand, and a st
   - cookie flags, cross-site writes, CORS for a foreign origin;
   - error bodies for a 404 and malformed JSON, and the request-size limit.
 
-  It exits 1 on a failure. CI runs it against the starter's production build.
-- **`--start` for `loadcheck.ts` and `httpcheck.ts`**: starts the server, waits until it answers, runs the check, then stops the whole process group, even on Ctrl-C (`scripts/serve.ts`). No stray server is left holding the port, and if another server already answers on that port, the check refuses to run instead of measuring the wrong app.
+  With `--cookie-request`, it signs in first and every write check runs signed in. A cross-site refusal counts only when the site's own request gets through, so a 403 that just means "signed out" can't pass. It exits 1 on a failure. CI runs it against the starter's production build.
+- **`--start` for `loadcheck.ts` and `httpcheck.ts`**: starts the server, waits until it answers, runs the check, then stops the whole process group and waits until every process in it is gone, even on Ctrl-C or when the terminal closes (`scripts/serve.ts`). A server that ignores SIGTERM is killed after 3 seconds. The `--duration` clock starts once the server answers. No stray server is left holding the port, and if another server already answers on that port, the check refuses to run instead of measuring the wrong app.
 - **Three new scanner rules** in `preflight.ts`, each with fixtures it must flag and safe look-alikes it must not:
   - open redirects to a request-supplied target;
   - secrets compared with `===`;

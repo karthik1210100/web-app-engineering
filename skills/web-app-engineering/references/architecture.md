@@ -1,6 +1,6 @@
 # Architecture: Bun + React
 
-Phase 3 of `web-app-engineering`, and Phase 0 for a new app. Every pattern here runs in `assets/starter/`, a working app (auth, one example feature, 19 tests). Copy it rather than retyping these snippets.
+Phase 3 of `web-app-engineering`, and Phase 0 for a new app. Every pattern here runs in `assets/starter/`, a working app (auth, one example feature, 25 tests). Copy it rather than retyping these snippets.
 
 Contents: 1. Layout · 2. The dependency rule · 3. Contracts and errors · 4. Data · 5. HTTP · 6. Frontend · 7. Scaling path (and what to move before a second process) · 8. Decision records
 

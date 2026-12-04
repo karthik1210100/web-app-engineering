@@ -102,7 +102,7 @@ Run every gate and keep the evidence (the command and its result) for the report
 
 | Gate | How |
 |---|---|
-| Tests | Plain `bun test` after a fresh `bun install`: all green, including the Phase 0 baseline. If some tests need a DOM or a preload, wire it in so the plain command works (`bunfig.toml` `[test] preload`, or an import at the top of those test files), because that is the command people and CI run. Then `bun test --randomize` once, to catch tests that pass only in file order. For each guard whose test passed on its first run, break the guard on purpose and confirm the test fails; a test you watched fail for the right reason has already proved itself |
+| Tests | Plain `bun test` after a fresh `bun install`: all green, including the Phase 0 baseline. If some tests need a DOM or other setup, wire it in so the plain command works, because that is the command people and CI run. For React tests, that means a helper each test file imports first and calls, like the starter's `withDom()`, never a global happy-dom preload, which breaks the server tests (`references/testing.md` § 5). Then `bun test --randomize` once, to catch tests that pass only in file order. For each guard whose test passed on its first run, break the guard on purpose and confirm the test fails; a test you watched fail for the right reason has already proved itself |
 | Types | `bunx tsc --noEmit`, or the project's typecheck script |
 | Build | `bun build ./web/index.html --production --public-path=/ --outdir=dist/public` succeeds (`--public-path=/` keeps deep links working); first-route JS within budget |
 | Preflight | `bun <skill>/scripts/preflight.ts src web`: fix every hit, or say why it is safe |
