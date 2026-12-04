@@ -38,7 +38,6 @@ if (!url) {
 }
 const concurrency = Number(values.concurrency);
 const maxRequests = values.requests ? Number(values.requests) : Infinity;
-const deadline = performance.now() + (values.duration ? Number(values.duration) : values.requests ? 3600 : 10) * 1000;
 const timeoutMs = Number(values.timeout);
 const headers = new Headers();
 for (const h of values.header ?? []) {
@@ -52,6 +51,8 @@ if (values.start) {
   try { server = await startServer(values.start, values.ready ?? url, Number(values["ready-timeout"])); }
   catch (err) { console.error(`FAIL: ${(err as Error).message}`); process.exit(1); }
 }
+// The clock starts once the server answers: time spent starting it doesn't count against --duration.
+const deadline = performance.now() + (values.duration ? Number(values.duration) : values.requests ? 3600 : 10) * 1000;
 
 const latencies: number[] = [];
 const statuses = new Map<string, number>();

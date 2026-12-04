@@ -44,7 +44,31 @@ const careful = Bun.serve({
     return json({ error: "Not found" }, 404);
   },
 });
-afterAll(() => { careless.stop(true); careful.stop(true); });
+// Mistakes that look right at a glance: a framing policy any site may use, a write route whose 403 only means
+// "signed out" (with no cross-site check behind it), and CORS for any origin on the write route's GET.
+const plausible = Bun.serve({
+  port: 0,
+  async fetch(req) {
+    const url = new URL(req.url);
+    const signedIn = /(^|;\s*)sid=s1(;|$)/.test(req.headers.get("cookie") ?? "");
+    if (url.pathname === "/")
+      return new Response("<!doctype html><p>hi</p>", { headers: {
+        "content-type": "text/html", "content-security-policy": "default-src 'self'; frame-ancestors *",
+        "x-content-type-options": "nosniff", "referrer-policy": "no-referrer",
+      } });
+    if (url.pathname === "/api/login" && req.method === "POST")
+      return json({ ok: true }, 200, { "set-cookie": "sid=s1; Path=/; HttpOnly; SameSite=Lax" });
+    if (url.pathname === "/api/items" && req.method === "GET")
+      return json([], 200, { "access-control-allow-origin": req.headers.get("origin") ?? "*", "access-control-allow-credentials": "true" });
+    if (url.pathname === "/api/items" && req.method === "POST") {
+      if (!signedIn) return json({ detail: "Forbidden" }, 403);
+      try { await req.json(); return json({ ok: true }, 201); }
+      catch { return json({ errors: [{ detail: "The body must be JSON" }] }, 400); }
+    }
+    return json({ error: "Not found" }, 404);
+  },
+});
+afterAll(() => { careless.stop(true); careful.stop(true); plausible.stop(true); });
 
 async function httpcheck(base: string, ...args: string[]) {
   const proc = Bun.spawn(["bun", script, base, "--write", "/api/items", "--max-body-kb", "256", "--json", ...args], { stdout: "pipe", stderr: "pipe" });
@@ -60,6 +84,21 @@ describe("httpcheck", () => {
       csp: "FAIL", framing: "FAIL", nosniff: "FAIL", "referrer-policy": "WARN", hsts: "SKIP", "x-powered-by": "WARN",
       "api-404": "FAIL", "bad-json": "FAIL", "cross-site-write": "FAIL", cors: "FAIL", "body-limit": "FAIL", "cookie sid": "FAIL",
     });
+  });
+
+  test("fails frame-ancestors *, a 403 that only means signed out, and CORS on the write route's GET", async () => {
+    const { exitCode, status } = await httpcheck(`http://localhost:${plausible.port}`, "--cookie-request", "POST /api/login");
+    expect(exitCode).toBe(1);
+    expect(status).toMatchObject({ framing: "FAIL", "cross-site-write": "FAIL", cors: "FAIL", "bad-json": "PASS" });
+  });
+
+  test("fails every check, the body limit included, when nothing answers", async () => {
+    const gone = Bun.serve({ port: 0, fetch: () => new Response() });
+    const port = gone.port;
+    gone.stop(true);
+    const { exitCode, status } = await httpcheck(`http://localhost:${port}`);
+    expect(exitCode).toBe(1);
+    expect(status["body-limit"]).toBe("FAIL");
   });
 
   test("passes a careful server, and expects HSTS and Secure cookies with --production", async () => {

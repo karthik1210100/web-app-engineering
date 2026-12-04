@@ -1,5 +1,6 @@
 // Starts the app for a check, waits until it answers, and stops it afterwards, children included.
-// Used by loadcheck.ts and httpcheck.ts (--start / --ready), so no check leaves a server running.
+// Used by loadcheck.ts and httpcheck.ts (--start / --ready), so no check leaves a server running,
+// even after Ctrl-C or when the terminal closes.
 import { spawn } from "node:child_process";
 
 export type RunningServer = { stop: () => Promise<void>; log: () => string };
@@ -21,27 +22,39 @@ export async function startServer(command: string, readyUrl: string, timeoutMs =
   child.stdout.on("data", keep);
   child.stderr.on("data", keep);
   const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
-
-  let stopped = false;
-  const stop = async () => {
-    if (stopped || child.exitCode !== null || child.signalCode !== null) return;
-    stopped = true;
-    const kill = (signal: NodeJS.Signals) => {
-      try {
-        if (windows) spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"]);
-        else process.kill(-child.pid!, signal); // the whole process group: sh and the server it started
-      } catch { /* already gone */ }
-    };
-    kill("SIGTERM");
-    const force = setTimeout(() => kill("SIGKILL"), 3000);
-    await exited;
-    clearTimeout(force);
+  // sh may run the server as its child rather than replace itself with it (dash, /bin/sh on Debian and
+  // Ubuntu, does), so the shell exiting proves nothing: wait until no process in the group is left.
+  const groupAlive = () => {
+    try { process.kill(-child.pid!, 0); return true; } catch { return false; }
   };
-  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => void stop().then(() => process.exit(130)));
+
+  // One stop for every caller: a Ctrl-C during a stop already under way waits for it to finish.
+  let stopping: Promise<void> | undefined;
+  const stop = () => (stopping ??= stopGroup());
+  const stopGroup = async () => {
+    if (windows) {
+      if (child.exitCode === null) spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"]);
+      await exited;
+    } else {
+      const kill = (signal: NodeJS.Signals) => { try { process.kill(-child.pid!, signal); } catch { /* already gone */ } };
+      kill("SIGTERM"); // the whole process group: sh and the server it started
+      const graceEnds = Date.now() + 3000;
+      while (groupAlive() && Date.now() < graceEnds) await Bun.sleep(50);
+      if (groupAlive()) kill("SIGKILL");
+      const killEnds = Date.now() + 2000;
+      while (groupAlive() && Date.now() < killEnds) await Bun.sleep(50);
+    }
+    child.stdout.destroy(); // a server that held these pipes would otherwise keep this process running
+    child.stderr.destroy();
+  };
+  // Ctrl-C, a kill, or the terminal closing: stop the server first, then exit as that signal would.
+  const codes = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 } as const;
+  for (const [signal, code] of Object.entries(codes)) process.once(signal, () => void stop().then(() => process.exit(code)));
 
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`the server exited (code ${child.exitCode}) before answering ${readyUrl}:\n${output}`);
+    if (child.exitCode !== null || child.signalCode !== null)
+      throw new Error(`the server exited (${child.exitCode !== null ? `code ${child.exitCode}` : child.signalCode}) before answering ${readyUrl}:\n${output}`);
     if (await answers(readyUrl)) return { stop, log: () => output }; // any HTTP answer means it is up
     await Bun.sleep(150);
   }

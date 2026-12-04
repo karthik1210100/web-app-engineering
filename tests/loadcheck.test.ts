@@ -33,6 +33,37 @@ describe("loadcheck --start", () => {
     } finally { other.stop(true); }
   });
 
+  test("counts --duration from when the server answers, not from before it started", async () => {
+    const p = port();
+    const pidServer = join(import.meta.dir, "fixtures/serve/pid-server.ts");
+    const { exitCode, out } = await loadcheck(`http://localhost:${p}/`, "--start", `sleep 2; PORT=${p} bun ${pidServer}`, "--duration", "1", "--concurrency", "2");
+    const report = JSON.parse(out);
+    expect(report.requests).toBeGreaterThan(0);
+    expect(report.seconds).toBeGreaterThanOrEqual(0.9);
+    expect(exitCode).toBe(0);
+  }, 15_000);
+
+  test("stops the server when the terminal closes (SIGHUP) mid-run", async () => {
+    const p = port();
+    const url = `http://localhost:${p}/`;
+    const pidServer = join(import.meta.dir, "fixtures/serve/pid-server.ts");
+    const proc = Bun.spawn(["bun", script, url, "--start", `PORT=${p} bun ${pidServer}`, "--duration", "20"], { stdout: "pipe", stderr: "pipe" });
+    let pid = 0;
+    try {
+      for (let i = 0; i < 100 && !pid; i++) {
+        pid = await fetch(url, { signal: AbortSignal.timeout(500) }).then((r) => r.text()).then(Number, () => 0);
+        if (!pid) await Bun.sleep(100);
+      }
+      expect(pid).toBeGreaterThan(0);
+      proc.kill("SIGHUP");
+      expect(await proc.exited).toBe(129);
+      expect(await answers(url)).toBe(false);
+    } finally {
+      proc.kill("SIGKILL");
+      if (pid) try { process.kill(pid, "SIGKILL"); } catch { /* already stopped */ }
+    }
+  }, 15_000);
+
   test("fails clearly when the server never comes up", async () => {
     const p = port();
     const { exitCode, err } = await loadcheck(`http://localhost:${p}/`, "--start", "exit 3", "--requests", "10");
