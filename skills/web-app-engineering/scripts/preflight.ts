@@ -34,7 +34,8 @@ const RULES: Rule[] = [
   { id: "eval", severity: "high", pattern: /\beval\(|new Function\(/, message: "eval / new Function on a string" },
   { id: "inner-html", severity: "high", pattern: /dangerouslySetInnerHTML|\.innerHTML\s*=/, message: "raw HTML: sanitize with DOMPurify, or render text" },
   { id: "weak-random", severity: "high", pattern: /Math\.random\(/, skipTests: true,
-    unless: /sleep|setTimeout|jitter|backoff|delay|retry/i, // timing randomness: nothing relies on it being unpredictable
+    // Timing randomness, when the random number itself feeds a sleep or a delay value: nothing relies on it being unpredictable.
+    unless: /(sleep\w*|setTimeout)\([^;]*Math\.random|\b\w*(jitter|backoff|delay)\w*\s*[=:]\s*[^;]*Math\.random/i,
     message: "Math.random() is predictable: use crypto.getRandomValues / crypto.randomUUID for ids, codes and tokens" },
   { id: "weak-hash", severity: "high", pattern: /(createHash|CryptoHasher)\(\s*["'](md5|sha1)["']/i,
     message: "MD5/SHA-1: use Bun.password (argon2id) for passwords, SHA-256 or better elsewhere" },
@@ -45,8 +46,10 @@ const RULES: Rule[] = [
     message: "a stack trace in a response: return a generic message and log the detail" },
   // A message from a deliberate, user-facing error class (checked with instanceof) is fine to send.
   { id: "error-message", severity: "high", skipTests: true, unless: /console\.|log(ger)?\.|instanceof\s+\w+/,
-    // An instanceof check or a parameter typed as the app's own error (err: HttpError): its message is meant for users.
-    notAfter: /instanceof\s+\w*(Error|Exception|Problem)\b|\berr(or)?\??\s*:\s*\w*(Http|App|Api|Domain|Public|User|Client)\w*(Error|Exception|Problem)\b/,
+    // An instanceof check, or a helper whose parameter is typed as the app's own error (err: HttpError): its message is
+    // meant for users. Not an error handler: Bun.serve's error(), onError and (err, req, res, next) get every error,
+    // whatever the annotation says, since nothing checks it at runtime.
+    notAfter: /instanceof\s+\w*(Error|Exception|Problem)\b|^(?!.*(\b(error|onError|handleError|errorHandler)\s*(\(|:\s*(async\s*)?(\(|function\b)|=\s*(async\s*)?\()|\bnext\b\s*[:,)]))(?=.*\berr(or)?\??\s*:\s*\w*(Http|App|Api|Domain|Public|User|Client)\w*(Error|Exception|Problem)\b)/,
     pattern: /\b(send|json|reply|respond|Response\.json|new Response)\([^\n]*(\berr(or)?\.message|String\(err(or)?\))/,
     message: "an unexpected error's message in a response: return a generic message and log the detail" },
   { id: "password-fast-hash", severity: "high", pattern: /password[^\n]*(CryptoHasher|createHash|sha256|sha512)|(CryptoHasher|createHash)[^\n]*password/i,
@@ -85,8 +88,8 @@ const RULES: Rule[] = [
     message: "redirect to a target taken from the request: allow only same-site paths (one leading /, not //) or a fixed list" },
   // === on a secret leaks how many leading characters matched; presence checks against null or "" are fine.
   { id: "timing-unsafe-compare", severity: "medium", skipTests: true,
+    // typeof and .length comparisons don't match on their own, so a guard before the real compare exempts nothing.
     pattern: /\b\w*(token|secret|signature|hmac|digest|api_?key)\w*\s*[!=]==\s*(?!null\b|undefined\b|["'`]{2}|\d)[\w$]|[!=]==\s*[\w$.]*(token|secret|signature|hmac|api_?key)\w*\b(?!\.length)/i,
-    unless: /typeof\s|\.length\s*[!=]==|[!=]==\s*\w+\.length/,
     message: "a secret compared with ===: compare with crypto.timingSafeEqual on equal-length buffers, or compare hashes" },
   // Keys from a raw request body become columns: a client can set role, owner_id or balance.
   { id: "mass-assignment", severity: "high", skipTests: true,
@@ -119,17 +122,24 @@ function files(root: string): { file: string; rel: string }[] {
 // (so a multi-line SQL template is judged whole). At most 40 lines.
 const ticks = (s: string) => (s.match(/`/g) ?? []).length;
 
-/** For each line, whether it starts inside a template literal (an odd number of backticks above it). */
+/** For each line, whether it starts inside a template literal (an odd number of backticks above it). Comment
+ *  lines don't count: a backtick mentioned in a comment would invert the state for the rest of the file. */
 function insideTemplate(lines: string[]): boolean[] {
   let open = false;
-  return lines.map((line) => { const was = open; if (ticks(line) % 2 === 1) open = !open; return was; });
+  return lines.map((line) => {
+    const was = open;
+    if (!(!open && /^\s*(\/\/|\*|\/\*)/.test(line)) && ticks(line) % 2 === 1) open = !open;
+    return was;
+  });
 }
 
 /** The line, plus the following lines up to the backtick that closes a template opened on it. A line that
  *  closes a template begun above has an odd count too, but it opens nothing. */
 function throughTemplate(lines: string[], inside: boolean[], i: number): string {
   let text = lines[i]!;
-  if (inside[i]) return text;
+  // A line that opens a call's template, such as db.query(`, opens one whatever the count above says: a stray
+  // backtick elsewhere (in a regex, say) must not hide the SQL below it.
+  if (inside[i] && !/\(\s*`/.test(text)) return text;
   for (let j = i + 1; ticks(text) % 2 === 1 && j < Math.min(lines.length, i + 40); j++) text += "\n" + lines[j];
   return text;
 }
