@@ -41,7 +41,7 @@ describe("preflight", () => {
     ["stray-backtick.ts", "sql-interpolation", [3, 9]],   // a backtick in a comment or a regex above multi-line SQL
     ["error-handler.ts", "error-message", [6, 10]],       // an error handler whose parameter is typed as the app's error
     ["timing.ts", "timing-unsafe-compare", [2, 6]],       // === after a typeof or length guard on the same line
-    ["random.ts", "weak-random", [1]],                    // a code from Math.random() with "retry" only in a comment
+    ["random.ts", "weak-random", [1, 2]],                 // a code from Math.random() with "retry" in a comment, or after a delay key
   ] as const)("flags %s (%s)", async (file, rule, lines) => {
     const { hits, out } = await preflight(join(import.meta.dir, "fixtures/preflight/missed", file));
     expect(hits.filter((h) => h.rule === rule).map((h) => h.line), out).toEqual([...lines]);

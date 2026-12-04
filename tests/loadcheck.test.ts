@@ -6,7 +6,8 @@ import { join } from "node:path";
 const root = join(import.meta.dir, "..");
 const script = join(root, "skills/web-app-engineering/scripts/loadcheck.ts");
 const hello = join(import.meta.dir, "fixtures/serve/hello.ts");
-const port = () => 20_000 + Math.floor(Math.random() * 20_000);
+// A port nothing listens on right now (the OS picks it), so no test ever measures, or signals, someone else's server.
+const port = () => { const s = Bun.serve({ port: 0, fetch: () => new Response() }); const p = s.port; s.stop(true); return p; };
 
 async function loadcheck(...args: string[]) {
   const proc = Bun.spawn(["bun", script, ...args], { stdout: "pipe", stderr: "pipe" });

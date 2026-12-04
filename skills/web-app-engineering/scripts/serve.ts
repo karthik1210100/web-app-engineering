@@ -53,8 +53,15 @@ export async function startServer(command: string, readyUrl: string, timeoutMs =
 
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (child.exitCode !== null || child.signalCode !== null)
-      throw new Error(`the server exited (${child.exitCode !== null ? `code ${child.exitCode}` : child.signalCode}) before answering ${readyUrl}:\n${output}`);
+    if (child.exitCode !== null || child.signalCode !== null) {
+      const how = child.exitCode !== null ? `code ${child.exitCode}` : child.signalCode;
+      // A command that puts the server in the background (`… &`, a daemon mode) exits at once and leaves it running.
+      const leftBehind = !windows && groupAlive();
+      await stop();
+      throw new Error(leftBehind
+        ? `the start command exited (${how}) and left processes running, now stopped: run the server in the foreground (no & or daemon mode)`
+        : `the server exited (${how}) before answering ${readyUrl}:\n${output}`);
+    }
     if (await answers(readyUrl)) return { stop, log: () => output }; // any HTTP answer means it is up
     await Bun.sleep(150);
   }

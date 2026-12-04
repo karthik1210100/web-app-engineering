@@ -33,3 +33,20 @@ describe("startServer().stop()", () => {
     expect(await startedThenStopped("IGNORE_TERM=1")).toMatchObject({ stillAlive: false, stillAnswers: false });
   }, 15_000);
 });
+
+describe("startServer() with a command that puts the server in the background", () => {
+  test("refuses it, and stops the server the shell left behind", async () => {
+    const p = freePort();
+    const url = `http://localhost:${p}/`;
+    const error = await startServer(`PORT=${p} bun ${pidServer} &`, url).then(
+      async (server) => { await server.stop(); return null; },
+      (err: Error) => err,
+    );
+    // The shell exits before the server listens, so give a surviving server time to come up before looking.
+    let pid: number | null = null;
+    for (let i = 0; i < 20 && !pid; i++) { pid = await pidAt(url); if (!pid) await Bun.sleep(100); }
+    if (pid) process.kill(pid, "SIGKILL"); // never leave a server behind, even when the test fails
+    expect(pid).toBeNull();
+    expect(error?.message).toMatch(/in the foreground/);
+  }, 15_000);
+});
